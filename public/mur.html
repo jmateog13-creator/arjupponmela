@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/logo.png">
+<title>arjuponmela · el mur</title>
+<style>
+  :root {
+    --rojo: #e01020;
+    --rojo-claro: #ff2b38;
+    --negro: #000;
+    --carbon: #101010;
+    --gris: #9a9a9a;
+  }
+  * { box-sizing: border-box; }
+  /* Qualsevol `display` de classe guanya a l'atribut `hidden` si no forcem. */
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; color: #fff; background: var(--negro);
+    font: 400 16px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: grid; grid-template-rows: auto 1fr auto; height: 100vh;
+  }
+  body::before {
+    content: ''; position: fixed; inset: -30%; z-index: 0; opacity: .55;
+    background:
+      radial-gradient(38% 48% at 18% 18%, #e0102055, transparent 70%),
+      radial-gradient(34% 44% at 82% 28%, #ff2b3840, transparent 70%),
+      radial-gradient(42% 52% at 50% 92%, #7a000055, transparent 70%);
+    animation: latir 16s ease-in-out infinite alternate;
+  }
+  @keyframes latir { to { transform: scale(1.25) rotate(5deg); } }
+  /* El ratolí molesta en el projector, però amagar-lo sempre et deixa sense
+     poder tocar res per a muntar-ho. S'amaga sol i torna quan mous. */
+  body.quiet, body.quiet * { cursor: none; }
+  header, main, footer { position: relative; z-index: 1; }
+
+  header { padding: 1.8vh 2.5vw 0; display: flex; align-items: center; gap: 1.4vw; }
+  /* Fons blanc a posta: el logo ve sobre blanc i així funciona tant si el PNG
+     és transparent com si no. */
+  .logo { flex: none; height: 8vh; width: 8vh; object-fit: contain; background: #fff; border-radius: 1.2vh; padding: .6vh; display: none; }
+  .marca { flex: none; font-weight: 900; letter-spacing: -.03em; font-size: 3.2vh; line-height: 1; color: #fff; }
+  .marca em { font-style: normal; color: var(--rojo-claro); }
+  .marca small { display: block; margin-top: .5vh; font-size: 1.2vh; letter-spacing: .26em; color: var(--gris); font-weight: 700; }
+  .buit-header { flex: 1; }
+
+  .comptador { flex: none; text-align: center; padding: 0 1.4vw; }
+  .comptador b { display: block; font-size: 2.8vh; font-weight: 900; line-height: 1; color: var(--rojo-claro); }
+  .comptador span { font-size: 1.1vh; letter-spacing: .18em; color: var(--gris); font-weight: 700; }
+  .gent { border-left: 1px solid #ffffff26; }
+  .gent b { color: #fff; }
+
+  /* Una per pantalla. El scroll-snap del navegador ja fa el «puja i baixa»:
+     roda del ratolí, fletxes o dit, sense cap llibreria. */
+  /* Sense `scroll-behavior: smooth` ací: combinat amb el snap obligatori el
+     navegador cancel·la el desplaçament i torna a la primera. La suavitat es
+     demana des del JS, on sí que la respecta. */
+  main {
+    overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
+  }
+  main::-webkit-scrollbar { display: none; }
+
+  .diapositiva {
+    height: 100%; scroll-snap-align: center; scroll-snap-stop: always;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1.6vh; padding: 1.5vh 4vw;
+  }
+  .diapositiva img.foto {
+    max-height: 52vh; max-width: min(70vw, 92vh); min-height: 0;
+    border-radius: 1.6vh; object-fit: contain; background: #0d0d0d;
+    box-shadow: 0 2vh 6vh #00000090;
+  }
+  /* La que s'està veient entra amb animació. Sense `fill-mode` a posta: si el
+     navegador congela les animacions (finestra en segon pla), l'element es
+     queda al seu estat normal, visible. Amb `both` es quedaria transparent i
+     el projector mostraria una paret en blanc. */
+  .diapositiva.actual > * { animation: entrada .5s cubic-bezier(.2, 1.25, .4, 1); }
+  @keyframes entrada { from { opacity: 0; transform: translateY(3vh) scale(.97); } }
+
+  .diapositiva .tema {
+    font-size: 5.4vh; font-weight: 900; line-height: 1.05; text-align: center;
+    letter-spacing: -.02em; overflow-wrap: anywhere; max-width: 86vw;
+  }
+  .diapositiva.sense-foto .tema { font-size: 8vh; }
+  .diapositiva .frase {
+    font-size: 3.2vh; line-height: 1.25; text-align: center; color: #fff;
+    max-width: 76vw; overflow-wrap: anywhere;
+  }
+  .diapositiva .qui {
+    font-size: 2.2vh; color: var(--gris); font-weight: 700;
+  }
+  .diapositiva .reaccions { display: flex; flex-wrap: wrap; gap: .8vw; justify-content: center; }
+  .diapositiva .xip {
+    display: inline-flex; align-items: center; gap: .4vw;
+    padding: .6vh 1.4vw .6vh .6vw; border-radius: 99px; background: #ffffff12;
+    font-size: 2.6vh; font-weight: 900; color: var(--rojo-claro);
+  }
+  .diapositiva .xip img { height: 6vh; width: 6vh; object-fit: contain; }
+
+  .vacio {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 4vh; color: #ffffff2e; font-weight: 800;
+  }
+
+  /* Avís de connexió caiguda. Sense això el mur es quedaria congelat tota la
+     nit ensenyant coses velles i ningú se n'adonaria. */
+  .caiguda {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: none;
+    padding: 1.2vh; text-align: center; background: var(--rojo); color: #fff;
+    font-size: 2vh; font-weight: 800; letter-spacing: .1em;
+  }
+  .caiguda.on { display: block; animation: parpelleig 1.5s ease-in-out infinite; }
+  @keyframes parpelleig { 50% { opacity: .55; } }
+
+  /* Pista de que es pot passar, només quan n'hi ha més d'una. */
+  .fletxa {
+    position: fixed; left: 50%; bottom: 13vh; transform: translateX(-50%);
+    z-index: 2; font-size: 3vh; color: #ffffff40; display: none;
+    animation: botar 2s ease-in-out infinite;
+  }
+  .fletxa.on { display: block; }
+  @keyframes botar { 50% { transform: translate(-50%, 1.2vh); } }
+
+  footer {
+    padding: 1.4vh 2.5vw 2vh; display: flex; align-items: center; justify-content: space-between; gap: 2vw;
+    border-top: 2px solid var(--rojo);
+  }
+  .llamada { font-size: 1.8vh; color: var(--gris); font-weight: 600; }
+  .url { font-size: 4.2vh; font-weight: 900; letter-spacing: -.02em; line-height: 1; color: #fff; }
+  .url em { font-style: normal; color: var(--rojo-claro); }
+  #qr { height: 10vh; width: 10vh; border-radius: 1vh; background: #fff; padding: .6vh; display: none; }
+</style>
+</head>
+<body>
+  <header>
+    <img class="logo" src="/logo.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
+    <div class="marca">ARJUPONMELA<em>.</em><small>L'ARJUP · BENICARLÓ</small></div>
+    <div class="buit-header"></div>
+    <div class="comptador"><b id="posicio">–</b><span>DE <span id="total">0</span></span></div>
+    <div class="comptador gent"><b id="connectats">0</b><span>MÒBILS</span></div>
+  </header>
+
+  <main id="muro">
+    <div class="vacio" id="vacio">Trau el mòbil ↓</div>
+  </main>
+
+  <div class="caiguda" id="caiguda">SENSE CONNEXIÓ — RECONNECTANT…</div>
+  <div class="fletxa" id="fletxa">▼</div>
+
+  <footer>
+    <div>
+      <div class="llamada">Demana la teua cançó a</div>
+      <div class="url" id="adreca">arjuponmela<em>.com</em></div>
+    </div>
+    <img id="qr" src="/qr.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
+  </footer>
+
+<script>
+  const $ = (id) => document.getElementById(id)
+  const MAX_DIAPOSITIVES = 40
+  const SEGONS_PER_DIAPO = 8000
+  const PAUSA_DESPRES_DE_TOCAR = 20000
+
+  const muro = $('muro')
+  const pintades = new Map() // id -> {firma, nodo}
+  let ordre = []             // claus en l'ordre que estan pintades
+  let ultimaId = null
+  let passarSol = null
+  let pausaFinsA = 0
+
+  function diapositiva(p) {
+    const div = document.createElement('div')
+    div.className = 'diapositiva' + (p.foto ? '' : ' sense-foto')
+
+    if (p.foto) {
+      const img = document.createElement('img')
+      img.className = 'foto'
+      img.src = '/foto/' + p.id
+      img.alt = ''
+      img.onerror = () => { img.remove(); div.classList.add('sense-foto') }
+      div.append(img)
+    }
+
+    const tema = document.createElement('div'); tema.className = 'tema'; tema.textContent = p.cancion
+    div.append(tema)
+
+    if (p.missatge) {
+      const frase = document.createElement('div'); frase.className = 'frase'
+      frase.textContent = p.missatge
+      div.append(frase)
+    }
+
+    const qui = document.createElement('div'); qui.className = 'qui'
+    qui.textContent = p.nombre ? 'de ' + p.nombre : 'anònim'
+    div.append(qui)
+
+    const reaccions = document.createElement('div'); reaccions.className = 'reaccions'
+    div.append(reaccions)
+    div.__reaccions = reaccions
+    return div
+  }
+
+  // Només els patos que algú ha tocat, i el més votat primer.
+  function pintarReaccions(contenidor, reacciones) {
+    contenidor.textContent = ''
+    Object.entries(reacciones)
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([id, n]) => {
+        const xip = document.createElement('div'); xip.className = 'xip'
+        const img = document.createElement('img')
+        img.src = '/reaccions/' + id + '.png'
+        img.alt = ''
+        const num = document.createElement('span'); num.textContent = n
+        xip.append(img, num)
+        contenidor.append(xip)
+      })
+  }
+
+  const diapos = () => [...muro.querySelectorAll('.diapositiva')]
+
+  // Per posició real de cada diapositiva, no per multiplicar l'alçada: les
+  // alçades porten decimals i a la desena diapositiva ja aniria desquadrat.
+  function indexActual() {
+    const centre = muro.scrollTop + muro.clientHeight / 2
+    let millor = 0
+    let distancia = Infinity
+    diapos().forEach((d, i) => {
+      const dist = Math.abs(d.offsetTop + d.offsetHeight / 2 - centre)
+      if (dist < distancia) { distancia = dist; millor = i }
+    })
+    return millor
+  }
+
+  // Salt instantani a posta: amb `scroll-snap` obligatori el navegador
+  // cancel·la els desplaçaments suaus i et torna a la primera. El que dóna
+  // sensació de moviment és l'animació d'entrada de la diapositiva.
+  function anarA(i) {
+    const d = diapos()[i]
+    if (!d) return
+    muro.scrollTo({ top: d.offsetTop, behavior: 'auto' })
+    actualitzarPosicio(i)
+  }
+
+  let indexPintat = -1
+
+  function actualitzarPosicio(i) {
+    $('posicio').textContent = ordre.length ? (i + 1) : '–'
+    $('total').textContent = ordre.length
+
+    // Només quan canvia de diapositiva: l'esdeveniment `scroll` dispara desenes
+    // de vegades per gest, i reaplicar la classe reiniciava l'animació una i
+    // altra vegada, deixant la diapositiva sempre a mig aparèixer.
+    if (i === indexPintat) return
+    indexPintat = i
+    diapos().forEach((d, j) => d.classList.toggle('actual', j === i))
+  }
+
+  function reprogramarPas() {
+    clearInterval(passarSol)
+    passarSol = setInterval(() => {
+      if (ordre.length < 2) return
+      if (Date.now() < pausaFinsA) return // algú està mirant a mà
+      anarA((indexActual() + 1) % ordre.length)
+    }, SEGONS_PER_DIAPO)
+  }
+  reprogramarPas()
+
+  function pintar(datos) {
+    $('connectats').textContent = datos.connectats ?? 0
+
+    // L'adreça la diu el servidor: si no, la paret anunciaria un domini que
+    // encara no existeix i la gent no podria entrar des del mòbil.
+    if (datos.adreca && $('adreca').dataset.valor !== datos.adreca) {
+      $('adreca').dataset.valor = datos.adreca
+      $('adreca').textContent = datos.adreca
+    }
+
+    // Les més noves primer, com un mur d'Instagram.
+    const visibles = [...datos.peticiones].sort((a, b) => b.ts - a.ts).slice(0, MAX_DIAPOSITIVES)
+    $('vacio').hidden = visibles.length > 0
+    $('fletxa').classList.toggle('on', visibles.length > 1)
+
+    // La clau porta el `ts` i no només l'id: si el servidor es reinicia torna
+    // a numerar des de l'1, i amb la clau només per id el mur reaprofitava les
+    // targetes velles i ensenyava cançons que ja no existien.
+    const clauDe = (p) => p.id + '-' + p.ts
+
+    // Abans de tocar el DOM, apuntem què s'està mirant per a no perdre-ho.
+    const clauMirant = ordre[indexActual()]
+
+    for (const [clau, info] of pintades) {
+      if (!visibles.some((p) => clauDe(p) === clau)) { info.nodo.remove(); pintades.delete(clau) }
+    }
+
+    visibles.forEach((p, i) => {
+      const clau = clauDe(p)
+      let info = pintades.get(clau)
+      if (!info) {
+        info = { firma: null, nodo: diapositiva(p) }
+        pintades.set(clau, info)
+      }
+      const firma = JSON.stringify(p.reacciones)
+      if (info.firma !== firma) {
+        pintarReaccions(info.nodo.__reaccions, p.reacciones)
+        info.firma = firma
+      }
+      // +1 perquè el cartell de «Trau el mòbil» ocupa el primer lloc.
+      if (muro.children[i + 1] !== info.nodo) muro.insertBefore(info.nodo, muro.children[i + 1] || null)
+    })
+
+    ordre = visibles.map(clauDe)
+
+    // Cosa nova: salta a ella, que és el moment de gràcia.
+    if (visibles.length && clauDe(visibles[0]) !== ultimaId) {
+      ultimaId = clauDe(visibles[0])
+      anarA(0)
+      reprogramarPas()
+      return
+    }
+
+    // Recuperar la posició només si algú està passant-les a mà: si no, deixem
+    // que mane el pas automàtic. Restaurar sempre feia que un esdeveniment
+    // qualsevol (algú que entra o ix) mogués la diapositiva sense motiu.
+    const tornarA = ordre.indexOf(clauMirant)
+    if (Date.now() < pausaFinsA && tornarA > 0) anarA(tornarA)
+    else actualitzarPosicio(indexActual())
+  }
+
+  // ---- vigilant de la connexió ----------------------------------------
+  // El servidor envia un batec cada 20 s encara que no passe res. Si en 45 s
+  // no arriba res, la connexió està morta: avisem i tornem a obrir-la. Si als
+  // 2 minuts segueix caiguda, recarreguem la pàgina sencera, que és l'única
+  // manera segura de tornar d'un servidor que s'ha reiniciat.
+  const SENSE_NOTICIES = 45000
+  const RENDIR_SE_I_RECARREGAR = 120000
+
+  let ultimaNoticia = Date.now()
+  let caigudaDesDe = null
+  let stream = null
+
+  function marcarViu() {
+    ultimaNoticia = Date.now()
+    caigudaDesDe = null
+    $('caiguda').classList.remove('on')
+  }
+
+  function obrirStream() {
+    if (stream) stream.close()
+    stream = new EventSource('/stream')
+    stream.onmessage = (e) => { marcarViu(); pintar(JSON.parse(e.data)) }
+    stream.addEventListener('batec', marcarViu)
+    stream.onopen = marcarViu
+    stream.onerror = () => {} // EventSource ja reintenta sol; el vigilant mana
+  }
+  obrirStream()
+
+  setInterval(() => {
+    const mut = Date.now() - ultimaNoticia
+    if (mut < SENSE_NOTICIES) return
+
+    if (!caigudaDesDe) {
+      caigudaDesDe = Date.now()
+      $('caiguda').classList.add('on')
+      obrirStream()
+    } else if (Date.now() - caigudaDesDe > RENDIR_SE_I_RECARREGAR) {
+      location.reload()
+    }
+  }, 5000)
+
+  // Puja i baixa a mà: roda, fletxes, dit. El scroll-snap ho fa tot; ací
+  // només aturem el pas automàtic un rato per a que no lluite amb el dit.
+  function toquenAMa() { pausaFinsA = Date.now() + PAUSA_DESPRES_DE_TOCAR }
+  muro.addEventListener('wheel', toquenAMa, { passive: true })
+  muro.addEventListener('touchstart', toquenAMa, { passive: true })
+  muro.addEventListener('scroll', () => actualitzarPosicio(indexActual()), { passive: true })
+
+  document.addEventListener('keydown', (e) => {
+    // R = refrescar a mà. No pose un botó a la vista perquè això es projecta.
+    if (e.key === 'r' || e.key === 'R') { location.reload(); return }
+    if (!ordre.length) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+      toquenAMa(); anarA((indexActual() + 1) % ordre.length); e.preventDefault()
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      toquenAMa(); anarA((indexActual() - 1 + ordre.length) % ordre.length); e.preventDefault()
+    }
+  })
+
+  // Doble clic = pantalla completa (el projector es queda així tota la nit).
+  document.body.ondblclick = () => document.documentElement.requestFullscreen?.()
+
+  let quiet
+  function despertarRaton() {
+    document.body.classList.remove('quiet')
+    clearTimeout(quiet)
+    quiet = setTimeout(() => document.body.classList.add('quiet'), 3000)
+  }
+  document.addEventListener('mousemove', despertarRaton)
+  despertarRaton()
+</script>
+</body>
+</html>

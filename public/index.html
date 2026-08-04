@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/logo.png">
+<title>arjuponmela</title>
+<style>
+  :root { --rojo: #e01020; --rojo-claro: #ff2b38; --carbon: #121212; --gris: #9a9a9a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body {
+    /* Cap ample: al telèfon ocupa tot, en un portàtil no s'estira fins a
+       quedar una columna de text d'un metre. */
+    margin: 0 auto; max-width: 560px;
+    min-height: 100dvh; padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    background: #000; color: #fff;
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background-image: radial-gradient(130% 55% at 50% 0%, #3d0008 0%, #000 62%);
+  }
+  /* Fons blanc a posta: el logo ve sobre blanc i així funciona tant si el PNG
+     és transparent com si no. */
+  .logo { width: 88px; height: 88px; object-fit: contain; background: #fff; border-radius: 16px; padding: 6px; margin: 0 0 12px; display: none; }
+  h1 {
+    margin: 0 0 4px; font-size: clamp(30px, 11vw, 46px); font-weight: 900;
+    letter-spacing: -.03em; line-height: .95; color: #fff;
+  }
+  h1 em { font-style: normal; color: var(--rojo-claro); }
+  .sub { margin: 0 0 22px; color: var(--gris); font-size: 14px; }
+  .gent { margin: -14px 0 22px; font-size: 13px; color: var(--rojo-claro); font-weight: 700; }
+  label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--rojo-claro); margin: 0 0 6px; font-weight: 700; }
+  label .opc { color: var(--gris); font-weight: 400; text-transform: none; letter-spacing: 0; }
+  input {
+    width: 100%; padding: 15px 16px; margin: 0 0 16px; font-size: 17px; color: #fff;
+    background: var(--carbon); border: 2px solid #ffffff22; border-radius: 14px; font-family: inherit;
+  }
+  input:focus { outline: none; border-color: var(--rojo); background: #1a1a1a; }
+  input::placeholder { color: #ffffff3d; }
+  button.enviar {
+    width: 100%; padding: 17px; font-size: 18px; font-weight: 900; letter-spacing: .04em;
+    color: #fff; background: var(--rojo); border: 0; border-radius: 14px;
+    font-family: inherit; cursor: pointer;
+  }
+  button.enviar:disabled { opacity: .45; }
+  .foto-caja { margin: 0 0 16px; }
+  .foto-btn {
+    width: 100%; padding: 14px; font: 700 16px/1 inherit; color: #fff;
+    background: var(--carbon); border: 2px dashed #ffffff30; border-radius: 14px; cursor: pointer;
+  }
+  .previa { position: relative; }
+  .previa img { width: 100%; border-radius: 14px; display: block; }
+  .quitar-foto {
+    position: absolute; top: 8px; right: 8px; width: 36px; height: 36px;
+    font: 700 16px/1 inherit; color: #fff; background: #000000c0; border: 1px solid #ffffff45;
+    border-radius: 50%; cursor: pointer;
+  }
+  .aviso { min-height: 22px; margin: 12px 0 0; font-size: 14px; font-weight: 600; text-align: center; }
+  .aviso.ok { color: #fff; } .aviso.mal { color: var(--rojo-claro); }
+  hr { border: 0; border-top: 1px solid #ffffff1c; margin: 26px 0 16px; }
+  .titulo-lista { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gris); margin: 0 0 12px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li { padding: 12px 14px; background: var(--carbon); border: 1px solid #ffffff18; border-radius: 12px; }
+  .dalt { display: flex; align-items: center; gap: 12px; }
+  li .miniatura { flex: none; width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: #000; }
+  .txt { flex: 1; min-width: 0; }
+  .cancion { font-weight: 700; overflow-wrap: anywhere; }
+  .missatge { font-size: 14px; color: #fff; margin-top: 2px; overflow-wrap: anywhere; }
+  .quien { font-size: 12px; color: var(--gris); }
+  .reaccions { display: flex; gap: 6px; margin-top: 10px; }
+  .reaccio {
+    flex: 1 1 0; min-width: 0; padding: 8px 4px 6px; color: #fff;
+    background: #1c1c1c; border: 1px solid #ffffff26; border-radius: 10px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: inherit;
+  }
+  .reaccio img { width: 34px; height: 34px; object-fit: contain; pointer-events: none; }
+  .reaccio .n { font: 800 13px/1 inherit; color: var(--gris); }
+  .reaccio.meua { border-color: var(--rojo); background: #2a0004; }
+  .reaccio.meua .n { color: #fff; }
+  .esborrar {
+    width: 100%; margin-top: 8px; padding: 10px; font: 700 13px/1 inherit;
+    color: var(--rojo-claro); background: #2a0004; border: 1px solid #ffffff26;
+    border-radius: 10px; cursor: pointer;
+  }
+  .vacio { color: #ffffff45; font-size: 14px; }
+  .enllac-dj {
+    display: block; margin: 30px auto 0; padding: 8px; background: none; border: 0;
+    color: #ffffff35; font: 12px/1 inherit; letter-spacing: .12em; cursor: pointer;
+  }
+  .nota { color: var(--gris); font-size: 12px; margin: 10px 0 0; }
+  .avis-fitxer {
+    margin: 0 0 20px; padding: 14px 16px; border-radius: 12px;
+    background: var(--rojo); color: #fff; font-size: 14px; font-weight: 600;
+  }
+  .avis-fitxer b { display: block; margin-top: 4px; font-size: 15px; }
+  .caiguda {
+    margin: 22px 0 0; padding: 12px 14px; border-radius: 12px;
+    background: #2a0004; border: 2px solid var(--rojo);
+    color: var(--rojo-claro); font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .caiguda button {
+    flex: none; padding: 9px 14px; font: 700 13px/1 inherit; color: #fff;
+    background: var(--rojo); border: 0; border-radius: 9px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <p class="avis-fitxer" id="avisFitxer" hidden>
+    Has obert el fitxer directament. Res funcionarà així: obri
+    <b>http://localhost:3000/</b> amb el servidor arrancat.
+  </p>
+
+  <img class="logo" src="/logo.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
+  <h1>ARJUPONMELA<em>.</em></h1>
+  <p class="sub">Escriu la cançó, penja la foto i mira el mur.</p>
+  <p class="gent" id="gent" hidden></p>
+
+  <form id="form">
+    <label for="cancion">Cançó</label>
+    <input id="cancion" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="Artista – Títol" required>
+    <label for="nombre">El teu nom <span class="opc">(opcional)</span></label>
+    <input id="nombre" maxlength="20" autocomplete="off" placeholder="Anònim">
+
+    <label for="missatge">Escriu alguna cosa <span class="opc">(opcional)</span></label>
+    <input id="missatge" maxlength="120" autocomplete="off" placeholder="Va per tu, Aurelio!">
+
+    <label>Foto <span class="opc">(opcional)</span></label>
+    <!-- Sense `capture`: a l'iPhone eixe atribut obliga a obrir la càmera i
+         lleva l'opció de triar una foto del carret, que és el que fa la gent. -->
+    <input type="file" id="foto" accept="image/*" hidden>
+    <div class="foto-caja">
+      <button type="button" class="foto-btn" id="elegirFoto">📸 Afegir foto</button>
+      <div class="previa" id="previa" hidden>
+        <img id="previaImg" alt="">
+        <button type="button" class="quitar-foto" id="quitarFoto" aria-label="Llevar la foto">✕</button>
+      </div>
+    </div>
+
+    <button class="enviar" type="submit">ENVIA-LA</button>
+  </form>
+  <p class="aviso" id="aviso"></p>
+
+  <p class="caiguda" id="caiguda" hidden>
+    ⚠ Sense connexió — reconnectant…
+    <button type="button" id="refrescar">Refrescar</button>
+  </p>
+
+  <hr>
+  <p class="titulo-lista">Ara mateix al mur</p>
+  <ul id="lista"></ul>
+  <p class="vacio" id="vacio">Encara no ha demanat res ningú. Estrena-ho tu.</p>
+
+  <button class="enllac-dj" id="obrirDj" type="button">· sóc el DJ ·</button>
+  <div id="loginDj" hidden>
+    <label for="clau">Clau per a esborrar</label>
+    <input type="password" id="clau" autocomplete="off">
+    <p class="nota" id="errorClau"></p>
+  </div>
+  <p class="nota" id="avisDj" hidden>
+    Mode DJ actiu: tens un botó per a esborrar en cada cançó.
+    <button class="enllac-dj" id="eixirDj" type="button" style="margin:8px 0 0">· eixir ·</button>
+  </p>
+
+<script>
+  const $ = (id) => document.getElementById(id)
+
+  // Obrir index.html a doble clic dóna file://, i llavors fetch('/api/...')
+  // apunta a file:///api/... i sempre falla amb «Sense connexió». Avisem clar.
+  const senseServidor = location.protocol === 'file:'
+  $('avisFitxer').hidden = !senseServidor
+
+  const token = localStorage.getItem('token') ||
+    (localStorage.setItem('token', Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)),
+     localStorage.getItem('token'))
+
+  // Una reacció per emoji i per mòbil. Es salta buidant el navegador, però
+  // frena el dit nerviós, que és el problema real en una festa.
+  const meues = new Set(JSON.parse(localStorage.getItem('reaccions') || '[]'))
+  const guardarMeues = () => localStorage.setItem('reaccions', JSON.stringify([...meues]))
+
+  function avisar(texto, clase) {
+    const a = $('aviso')
+    a.textContent = texto
+    a.className = 'aviso ' + clase
+    setTimeout(() => { if (a.textContent === texto) a.textContent = '' }, 4000)
+  }
+
+  // --- foto ---------------------------------------------------------------
+  let fotoLista = null
+  const LADO_MAX = 1200
+
+  // Reduïm al mòbil: una foto de càmera són 4 MB i al projector no es nota
+  // res per damunt de 1200 px.
+  function dibuixar(fuente, ancho, alto) {
+    const escala = Math.min(1, LADO_MAX / Math.max(ancho, alto))
+    const lienzo = document.createElement('canvas')
+    lienzo.width = Math.round(ancho * escala)
+    lienzo.height = Math.round(alto * escala)
+    lienzo.getContext('2d').drawImage(fuente, 0, 0, lienzo.width, lienzo.height)
+    return lienzo.toDataURL('image/jpeg', 0.72)
+  }
+
+  async function reducir(archivo) {
+    // Les fotos de l'iPhone porten l'orientació a l'EXIF. Amb createImageBitmap
+    // i `from-image` ixen dretes; sense això, mig carret aniria de costat a la
+    // paret. Si el navegador no el té, tirem d'<img>, que ja l'aplica sol.
+    if (window.createImageBitmap) {
+      try {
+        const bitmap = await createImageBitmap(archivo, { imageOrientation: 'from-image' })
+        const datos = dibuixar(bitmap, bitmap.width, bitmap.height)
+        bitmap.close()
+        return datos
+      } catch { /* HEIC que el navegador no descodifica, o opció no suportada */ }
+    }
+
+    return new Promise((resolve, reject) => {
+      const img = new Image()
+      const url = URL.createObjectURL(archivo)
+      img.onload = () => {
+        const datos = dibuixar(img, img.naturalWidth, img.naturalHeight)
+        URL.revokeObjectURL(url)
+        resolve(datos)
+      }
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('imatge il·legible')) }
+      img.src = url
+    })
+  }
+
+  $('elegirFoto').onclick = () => $('foto').click()
+
+  $('foto').addEventListener('change', async (e) => {
+    const archivo = e.target.files[0]
+    if (!archivo) return
+    try {
+      fotoLista = await reducir(archivo)
+      $('previaImg').src = fotoLista
+      $('previa').hidden = false
+      $('elegirFoto').hidden = true
+    } catch {
+      avisar('Eixa foto no es pot llegir', 'mal')
+    }
+  })
+
+  $('quitarFoto').onclick = () => {
+    fotoLista = null
+    $('foto').value = ''
+    $('previa').hidden = true
+    $('elegirFoto').hidden = false
+  }
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const boton = e.target.querySelector('.enviar')
+    boton.disabled = true
+    boton.textContent = 'ENVIANT…'
+    try {
+      const res = await fetch('/api/peticion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cancion: $('cancion').value,
+          nombre: $('nombre').value,
+          missatge: $('missatge').value,
+          foto: fotoLista,
+          token,
+        }),
+      })
+      const datos = await res.json()
+      if (!res.ok) return avisar(datos.error || 'No ha colat', 'mal')
+      $('cancion').value = ''
+      $('missatge').value = ''
+      $('quitarFoto').onclick()
+      avisar('Mira-la al mur!', 'ok')
+    } catch {
+      avisar('Sense connexió', 'mal')
+    } finally {
+      boton.disabled = false
+      boton.textContent = 'ENVIA-LA'
+    }
+  })
+
+  async function reaccionar(id, reaccio, boton) {
+    const clau = id + ':' + reaccio
+    if (meues.has(clau)) return
+    meues.add(clau); guardarMeues()
+    boton.classList.add('meua')
+    await fetch('/api/reaccio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, reaccio }),
+    }).catch(() => {})
+  }
+
+  async function esborrar(id) {
+    if (!confirm('Esborrar-la del mur? No té volta.')) return
+    const res = await fetch('/api/esborrar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clave: clauDj, id }),
+    })
+    if (res.status === 401) eixirDj()
+  }
+
+  let ultim = { reaccionsDisponibles: [], peticiones: [], connectats: 0 }
+
+  function pintar(datos) {
+    ultim = datos
+    const gent = $('gent')
+    gent.hidden = !datos.connectats
+    if (datos.connectats) gent.textContent = '🔴 ' + datos.connectats + (datos.connectats === 1 ? ' mòbil connectat' : ' mòbils connectats')
+
+    const lista = $('lista')
+    lista.textContent = ''
+    $('vacio').hidden = datos.peticiones.length > 0
+
+    for (const p of [...datos.peticiones].sort((a, b) => b.total - a.total || b.ts - a.ts).slice(0, 30)) {
+      const li = document.createElement('li')
+
+      const dalt = document.createElement('div'); dalt.className = 'dalt'
+      if (p.foto) {
+        const img = document.createElement('img')
+        img.className = 'miniatura'
+        img.src = '/foto/' + p.id
+        img.alt = ''
+        img.onerror = () => img.remove()
+        dalt.append(img)
+      }
+
+      const txt = document.createElement('div'); txt.className = 'txt'
+      const c = document.createElement('div'); c.className = 'cancion'; c.textContent = p.cancion
+      txt.append(c)
+      if (p.missatge) { const m = document.createElement('div'); m.className = 'missatge'; m.textContent = p.missatge; txt.append(m) }
+      if (p.nombre) { const q = document.createElement('div'); q.className = 'quien'; q.textContent = p.nombre; txt.append(q) }
+      dalt.append(txt)
+      li.append(dalt)
+
+      const fila = document.createElement('div'); fila.className = 'reaccions'
+      for (const r of datos.reaccionsDisponibles) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = 'reaccio' + (meues.has(p.id + ':' + r.id) ? ' meua' : '')
+        b.title = r.etiqueta
+        const img = document.createElement('img')
+        img.src = '/reaccions/' + r.id + '.png'
+        img.alt = r.etiqueta
+        const n = document.createElement('span'); n.className = 'n'
+        n.textContent = p.reacciones[r.id] || 0
+        b.append(img, n)
+        b.onclick = () => reaccionar(p.id, r.id, b)
+        fila.append(b)
+      }
+      li.append(fila)
+
+      if (clauDj) {
+        const x = document.createElement('button')
+        x.className = 'esborrar'
+        x.textContent = '✕ Esborrar del mur'
+        x.onclick = () => esborrar(p.id)
+        li.append(x)
+      }
+
+      lista.append(li)
+    }
+  }
+
+  // ---- mode DJ: només per a esborrar ----
+  let clauDj = sessionStorage.getItem('clauDJ') || ''
+
+  function pintarModeDj() {
+    $('obrirDj').hidden = Boolean(clauDj)
+    $('loginDj').hidden = true
+    $('avisDj').hidden = !clauDj
+  }
+
+  function eixirDj() {
+    clauDj = ''
+    sessionStorage.removeItem('clauDJ')
+    $('clau').value = ''
+    pintarModeDj()
+    pintar(ultim)
+  }
+
+  $('obrirDj').onclick = () => {
+    $('loginDj').hidden = false
+    $('obrirDj').hidden = true
+    $('clau').focus()
+  }
+  $('eixirDj').onclick = eixirDj
+
+  $('clau').addEventListener('change', async () => {
+    const res = await fetch('/api/dj/comprovar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clave: $('clau').value }),
+    })
+    if (!res.ok) { $('errorClau').textContent = 'Clau incorrecta'; return }
+    clauDj = $('clau').value
+    sessionStorage.setItem('clauDJ', clauDj)
+    $('errorClau').textContent = ''
+    pintarModeDj()
+    pintar(ultim)
+  })
+
+  pintarModeDj()
+
+  // ---- vigilant de la connexió ----------------------------------------
+  // Si el mòbil perd la connexió (es bloqueja la pantalla, canvia d'antena),
+  // la llista es quedaria congelada sense dir res. Avisem i tornem a obrir.
+  const SENSE_NOTICIES = 45000
+  let ultimaNoticia = Date.now()
+  let stream = null
+
+  function marcarViu() {
+    ultimaNoticia = Date.now()
+    $('caiguda').hidden = true
+  }
+
+  function obrirStream() {
+    if (senseServidor) return
+    if (stream) stream.close()
+    stream = new EventSource('/stream')
+    stream.onmessage = (e) => { marcarViu(); pintar(JSON.parse(e.data)) }
+    stream.addEventListener('batec', marcarViu)
+    stream.onopen = marcarViu
+    stream.onerror = () => {}
+  }
+  obrirStream()
+
+  setInterval(() => {
+    if (senseServidor) return
+    if (Date.now() - ultimaNoticia < SENSE_NOTICIES) return
+    $('caiguda').hidden = false
+    obrirStream()
+  }, 5000)
+
+  // Tornar del bloqueig de pantalla: comprovem de seguida, no d'ací a 5 s.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - ultimaNoticia > SENSE_NOTICIES) obrirStream()
+  })
+
+  $('refrescar').onclick = () => location.reload()
+</script>
+</body>
+</html>

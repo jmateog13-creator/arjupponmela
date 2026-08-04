@@ -1,0 +1,264 @@
+'use strict'
+
+const http = require('http')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const app = require('./estado')
+
+const PUERTO = process.env.PORT || 3000
+const CLAVE_DJ = process.env.CLAVE_DJ || 'arjup'
+const PUBLICO = path.join(__dirname, 'public')
+
+// La dirección que tiene que teclear la gente. `localhost` solo vale en este
+// portátil: los móviles necesitan la IP de este ordenador en el wifi del local.
+// Si despliegas en un dominio, ponlo en DIRECCION y manda sobre todo esto.
+function ipDeLaRed() {
+  for (const tarjetas of Object.values(os.networkInterfaces())) {
+    for (const t of tarjetas || []) {
+      if (t.family === 'IPv4' && !t.internal) return t.address
+    }
+  }
+  return 'localhost'
+}
+
+const DIRECCION = process.env.DIRECCION || `${ipDeLaRed()}:${process.env.PORT || 3000}`
+
+// --- SSE ---------------------------------------------------------------
+const clientes = new Set()
+
+// El mur y los móviles comparten stream: el número de conectados es
+// básicamente cuánta gente tiene la web abierta ahora mismo.
+function estadoPublico() {
+  return { ...app.publico(), connectats: clientes.size, adreca: DIRECCION }
+}
+
+// Agrupar los avisos es lo que hace que esto aguante una fiesta. Sin ello,
+// cada toque de un pato mandaba el estado entero a cada móvil conectado: con
+// 100 móviles medimos 383 MB/s. Ahora como mucho salen dos mensajes por
+// segundo pase lo que pase, y el retraso no lo nota nadie.
+const MS_ENTRE_AVISOS = 500
+let hayCambios = false
+
+function emitir() {
+  hayCambios = true
+}
+
+function emitirAhora() {
+  const datos = `data: ${JSON.stringify(estadoPublico())}\n\n`
+  for (const c of clientes) {
+    try { c.write(datos) } catch { clientes.delete(c) }
+  }
+}
+
+setInterval(() => {
+  if (!hayCambios || clientes.size === 0) return
+  hayCambios = false
+  emitirAhora()
+}, MS_ENTRE_AVISOS).unref()
+
+// --- Rate limit --------------------------------------------------------
+// ponytail: por token de localStorage, no por IP — en una fiesta todos los
+// móviles salen por el mismo NAT y limitar por IP bloquearía a la sala entera.
+// Se salta borrando localStorage; frena el spam accidental, no a un atacante.
+const ESPERA_MS = 15000
+const ultimaPeticion = new Map()
+
+function demasiadoRapido(token) {
+  const ahora = Date.now()
+  const previa = ultimaPeticion.get(token)
+  if (previa && ahora - previa < ESPERA_MS) return true
+  if (ultimaPeticion.size > 5000) ultimaPeticion.clear()
+  ultimaPeticion.set(token, ahora)
+  return false
+}
+
+// --- Helpers -----------------------------------------------------------
+function json(res, codigo, cuerpo) {
+  res.writeHead(codigo, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(cuerpo))
+}
+
+function leerCuerpo(req, tope) {
+  return new Promise((resolve, reject) => {
+    let datos = ''
+    req.on('data', (trozo) => {
+      datos += trozo
+      if (datos.length > tope) { req.destroy(); reject(new Error('cuerpo demasiado grande')) }
+    })
+    req.on('end', () => {
+      let cuerpo
+      try { cuerpo = JSON.parse(datos || '{}') } catch { return reject(new Error('json inválido')) }
+      // `null`, `42`, `"texto"`, `[1,2]`... son JSON válido pero no objetos: un
+      // POST con body `null` reventaba el proceso entero al leer `cuerpo.token`
+      // más abajo, y con esta app corriendo sola toda la noche eso apaga la
+      // fiesta para las 100 personas de golpe. Se normaliza aquí una vez, en
+      // vez de comprobarlo en cada ruta.
+      if (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) cuerpo = {}
+      resolve(cuerpo)
+    })
+    req.on('error', reject)
+  })
+}
+
+const TIPOS = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+}
+
+function servirEstatico(res, nombre) {
+  const destino = path.join(PUBLICO, nombre)
+  if (!destino.startsWith(PUBLICO)) return json(res, 403, { error: 'no' })
+  fs.readFile(destino, (err, datos) => {
+    if (err) return json(res, 404, { error: 'no encontrado' })
+    res.writeHead(200, { 'Content-Type': TIPOS[path.extname(destino)] || 'application/octet-stream' })
+    res.end(datos)
+  })
+}
+
+// --- Servidor ----------------------------------------------------------
+const servidor = http.createServer(async (req, res) => {
+  try {
+    await gestionar(req, res)
+  } catch (e) {
+    // Última red: `http.createServer(async ...)` no espera la promesa que
+    // devuelve el handler, así que cualquier excepción no cazada aquí dentro
+    // se convertía en un rechazo sin manejar y Node mataba TODO el proceso —
+    // no esa petición, el servidor entero, para las 100 personas a la vez.
+    // Probado de verdad: un POST con body `null` bastaba para tirarlo.
+    console.error('Petición reventada, seguimos vivos:', e.message)
+    try { if (!res.headersSent) json(res, 500, { error: 'error del servidor' }) } catch { /* ya no hay nada que hacer */ }
+  }
+})
+
+async function gestionar(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host}`)
+  const ruta = url.pathname
+
+  // Un GET simple no lleva preflight, pero si algún navegador lo manda, que no
+  // se quede sin respuesta: la página diría «servidor apagado» sin serlo.
+  if (req.method === 'OPTIONS' && ruta === '/api/adreca') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    })
+    return res.end()
+  }
+
+  if (req.method === 'GET') {
+    // Dos páginas y punto: la de la gente y el mur que se proyecta.
+    if (ruta === '/') return servirEstatico(res, 'index.html')
+    if (ruta === '/mur' || ruta === '/pantalla') return servirEstatico(res, 'mur.html')
+
+    // Lo consulta «3 - PER A LA PENYA.html», que se abre como file:// y por eso
+    // necesita permiso de origen cruzado. Solo dice la IP local, que cualquiera
+    // en el mismo wifi ya puede ver.
+    if (ruta === '/api/adreca') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+      })
+      return res.end(JSON.stringify({ adreca: DIRECCION }))
+    }
+
+    if (ruta === '/stream') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      })
+      clientes.add(res)
+      // Solo a quien acaba de entrar. Avisar a todos en cada conexión hacía
+      // que abrir 100 móviles disparara 100 envíos completos a 100 clientes.
+      res.write(`data: ${JSON.stringify(estadoPublico())}\n\n`)
+      emitir() // el resto verá subir el contador en el próximo aviso agrupado
+      // Latido como evento de verdad, no como comentario `: ping`: los
+      // comentarios no disparan nada en el navegador, y la pared necesita una
+      // señal de vida para distinguir «no pasa nada» de «se cayó la conexión».
+      const latido = setInterval(() => res.write('event: batec\ndata: 1\n\n'), 20000)
+      req.on('close', () => { clearInterval(latido); clientes.delete(res); emitir() })
+      return
+    }
+
+    const foto = ruta.match(/^\/foto\/(\d+)$/)
+    if (foto) {
+      const p = app.buscar(Number(foto[1]))
+      if (!p || !p.foto) return json(res, 404, { error: 'no hay foto' })
+      res.writeHead(200, {
+        'Content-Type': p.foto.mime,
+        'Content-Length': p.foto.datos.length,
+        // Inmutable: el id nunca cambia de imagen, así el mur la pide una vez.
+        'Cache-Control': 'public, max-age=86400, immutable',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'X-Content-Type-Options': 'nosniff',
+      })
+      return res.end(p.foto.datos)
+    }
+
+    return servirEstatico(res, ruta.replace(/^\//, ''))
+  }
+
+  if (req.method === 'POST') {
+    // El data URL de una foto de 600 KB ocupa ~800 KB en base64.
+    const tope = ruta === '/api/peticion' ? 900 * 1024 : 8192
+    let cuerpo
+    try { cuerpo = await leerCuerpo(req, tope) } catch (e) { return json(res, 400, { error: e.message }) }
+
+    if (ruta === '/api/peticion') {
+      const token = app.limpiar(cuerpo.token, 40)
+      if (!token) return json(res, 400, { error: 'sin token' })
+      if (demasiadoRapido(token)) return json(res, 429, { error: 'Espera un poc, crack' })
+
+      const r = app.añadir({
+        cancion: cuerpo.cancion,
+        nombre: cuerpo.nombre,
+        missatge: cuerpo.missatge,
+        foto: cuerpo.foto,
+      })
+      if (r.error) return json(res, 400, { error: r.error })
+      emitir()
+      return json(res, 200, { id: r.peticion.id })
+    }
+
+    if (ruta === '/api/reaccio') {
+      if (!app.reaccionar(Number(cuerpo.id), cuerpo.reaccio)) return json(res, 400, { error: 'no val' })
+      emitir()
+      return json(res, 200, { ok: true })
+    }
+
+    // Lo único con clave: borrar. Es el botón de pánico del DJ.
+    if (ruta === '/api/esborrar') {
+      if (cuerpo.clave !== CLAVE_DJ) return json(res, 401, { error: 'clau' })
+      if (!app.esborrar(Number(cuerpo.id))) return json(res, 404, { error: 'no existe' })
+      emitir()
+      return json(res, 200, { ok: true })
+    }
+
+    if (ruta === '/api/dj/comprovar') {
+      if (cuerpo.clave !== CLAVE_DJ) return json(res, 401, { error: 'clau' })
+      return json(res, 200, { ok: true })
+    }
+  }
+
+  json(res, 404, { error: 'no encontrado' })
+}
+
+// Red final, para lo que ni el try/catch de arriba llegue a cazar (código que
+// corre fuera del ciclo de la petición, un callback perdido, lo que sea). Sin
+// esto, cualquier fallo inesperado apagaba la fiesta entera de golpe.
+process.on('uncaughtException', (e) => console.error('Excepción no cazada, seguimos vivos:', e))
+process.on('unhandledRejection', (e) => console.error('Promesa rechazada sin cazar, seguimos vivos:', e))
+
+servidor.listen(PUERTO, () => {
+  console.log(`arjuponmela`)
+  console.log(`  en este portátil : http://localhost:${PUERTO}`)
+  console.log(`  para los móviles : http://${DIRECCION}      <-- este es el que se pasa a la peña`)
+  console.log(`  el mur           : http://localhost:${PUERTO}/mur`)
+  console.log(`  clave para borrar: ${CLAVE_DJ}`)
+  if (CLAVE_DJ === 'arjup') console.log('  ⚠  cámbiala: CLAVE_DJ=loquesea npm start')
+})

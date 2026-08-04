@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obrint el mur…</title>
+<!-- Redirecció sense JavaScript: si el servidor està amunt, açò ja n'hi ha prou. -->
+<meta http-equiv="refresh" content="2; url=http://localhost:3000/mur">
+<style>
+  :root { --rojo: #e01020; --rojo-claro: #ff2b38; --gris: #9a9a9a; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #000; color: #fff; text-align: center; padding: 40px;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background-image: radial-gradient(130% 55% at 50% 0%, #3d0008 0%, #000 62%);
+  }
+  h1 { font-size: clamp(28px, 6vw, 48px); font-weight: 900; letter-spacing: -.03em; margin: 0 0 8px; }
+  h1 em { font-style: normal; color: var(--rojo-claro); }
+  p { color: var(--gris); margin: 0 0 6px; }
+  .avis { margin-top: 26px; font-size: 14px; }
+  .avis b { color: #fff; }
+  a {
+    display: inline-block; margin-top: 22px; padding: 16px 28px; border-radius: 14px;
+    background: var(--rojo); color: #fff; font-weight: 900; text-decoration: none;
+  }
+</style>
+</head>
+<body>
+  <div>
+    <h1>EL MUR<em>.</em></h1>
+    <p>Obrint-lo…</p>
+    <a href="http://localhost:3000/mur">Obrir ara</a>
+    <p class="avis">
+      Si ix un error de connexió, és que encara no has arrancat el servidor:<br>
+      doble clic en <b>1 - ARRANCAR.command</b> i torna ací.
+    </p>
+    <p class="avis">Ja dins, doble clic damunt del mur per a pantalla completa.</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,267 @@
+# arjuponmela
+
+Mur de peticions en directe per a L'Arjup (Benicarló). La gent escriu una cançó
+amb la seua foto al mòbil i ix projectada al mur a l'instant. El hashtag de
+Twitter de sempre, però sense Twitter i sense recarregar.
+
+La interfaz está en catalán; este README y los comentarios del código, en
+castellano.
+
+Cero dependencias. Solo Node.
+
+## Arrancar: los tres archivos, por orden
+
+1. **`1 - ARRANCAR.command`** — doble clic. Levanta el servidor y abre las dos
+   pestañas solo. **No cierres la ventana negra** durante la fiesta: si la
+   cierras, se apaga todo. La clave para borrar se cambia en su primera línea.
+2. **`2 - EL MUR.html`** — doble clic en el ordenador del proyector. Lleva al
+   mur; una vez dentro, doble clic para pantalla completa.
+3. **`3 - PER A LA PENYA.html`** — doble clic. Te enseña el enlace que hay que
+   pasar por el grupo, con un botón para copiarlo.
+
+El primero tiene que ser un `.command` y no un `.html`: **el navegador no puede
+arrancar un servidor**, ninguna página web puede ejecutar programas en tu
+ordenador. Los otros dos sí son `.html` normales.
+
+A mano, si lo prefieres:
+
+```bash
+npm start
+```
+
+## El enlace que se pasa a la peña
+
+`localhost` **solo funciona en tu portátil**. Si pasas ese enlace al grupo, en
+los móviles no abrirá nada. El bueno es la IP de tu ordenador en el wifi del
+local, algo como `http://192.168.1.66:3000` — te la dice `3 - PER A LA
+PENYA.html`, la ventana negra al arrancar, y también sale en grande abajo del
+mur para quien prefiera teclearla.
+
+Dos avisos que importan:
+
+- Los móviles tienen que estar en **el mismo wifi** que el ordenador. Con datos
+  móviles no entran.
+- Si el ordenador cambia de red, la dirección cambia. El mur se actualiza solo,
+  pero el enlace que ya hayas pasado por WhatsApp deja de valer.
+
+Si algún día lo despliegas en un dominio de verdad, pon `DIRECCION=arjuponmela.com`
+como variable de entorno y el mur anunciará eso en vez de la IP.
+
+## Dos páginas, y nada más
+
+- **`/`** — la persona. Escribe canción, nombre, **una frase** y foto, y
+  reacciona con los patos a lo que ya está en el mur.
+- **`/mur`** — **lo que se proyecta** y lo que el DJ tiene en su ordenador,
+  como un muro de Facebook. Sin botones, sin nada que tocar. Doble clic para
+  pantalla completa y ahí se queda toda la noche.
+
+Todo lo que se envía sale directo al mur. El DJ no aprueba nada: mira el mur
+como todos y pincha lo que le dé la gana.
+
+## El mur
+
+Arriba, la franja grande va en **carrusel**: rota cada 6 segundos por las
+peticiones, canción y quién la pide. Cuando entra una nueva se salta el turno y
+sale al momento marcada «ACABA D'ARRIBAR». Al lado, el contador de móviles
+conectados.
+
+**Una petición por pantalla**, a lo grande y centrada: foto, canción, la frase
+que haya escrito la persona, quién la pide y los patos que le han caído.
+
+- **Pasa sola** cada 8 segundos.
+- **Se puede subir y bajar** a mano: rueda del ratón, flechas del teclado,
+  barra espaciadora o el dedo. Usa `scroll-snap` del navegador, sin librerías.
+  Al llegar al final da la vuelta.
+- Si alguien la toca, el pase automático **se para 20 segundos** para no pelear
+  con la mano.
+- Cuando entra una petición nueva, **salta a ella** al momento.
+- Arriba a la derecha, en qué diapositiva vas y cuántas hay.
+
+Los mandos están juntos al principio de `public/mur.html`: `MAX_DIAPOSITIVES`
+(cuántas se guardan, 40), `SEGONS_PER_DIAPO` (8000 ms) y
+`PAUSA_DESPRES_DE_TOCAR` (20000 ms).
+
+Tres cosas que costaron y conviene no deshacer: el CSS **no** lleva
+`scroll-behavior: smooth` (combinado con `scroll-snap` obligatorio el navegador
+cancela el desplazamiento y te devuelve a la primera); la clase `actual` solo
+se reaplica cuando **cambia** la diapositiva (el evento `scroll` dispara decenas
+de veces por gesto y reiniciaba la animación sin parar); y las tarjetas se
+identifican por `id + ts`, no solo por `id` — al reiniciar el servidor los ids
+vuelven a empezar por 1 y la pared reaprovechaba tarjetas viejas, enseñando
+canciones que ya no existían.
+
+## Nada de recargar: se actualiza solo
+
+**No hay que refrescar nada.** Las dos páginas reciben los cambios en directo
+por SSE; el mur salta a la petición nueva en cuanto entra.
+
+Lo que sí puede pasar en una noche larga es que la conexión se caiga (el wifi,
+el portátil que se duerme, el servidor que se reinicia). El peligro real es que
+**se caiga en silencio**: el navegador cree que sigue conectado, no llega nada,
+y la pared se queda toda la noche enseñando lo mismo sin que nadie lo note. Eso
+lo vigila:
+
+- El servidor manda un latido (`event: batec`) cada 20 s aunque no pase nada.
+  Es un evento de verdad y no un comentario `: ping`, porque los comentarios no
+  disparan nada en el navegador y no sirven como señal de vida.
+- Si pasan **45 s sin recibir nada**, el mur enseña una banda roja
+  «SENSE CONNEXIÓ — RECONNECTANT…» y vuelve a abrir el stream.
+- Si a los **2 minutos** sigue caído, recarga la página entero él solo.
+- En el móvil, lo mismo con un aviso pequeño y un botón **Refrescar** al lado.
+  Además comprueba al volver del bloqueo de pantalla, sin esperar.
+- En el mur, la tecla **R** recarga a mano. No hay botón a la vista a propósito:
+  eso se está proyectando.
+
+Probado matando el servidor a mitad: sale el aviso, la pared sigue pasando
+diapositivas, y al volver el servidor se recupera sola en menos de un minuto.
+
+Abajo, la URL grande y el QR.
+
+## Las reacciones
+
+En vez de emojis genéricos, los patos de L'Arjup: **TEMÀS** (pato DJ),
+**A BALLAR** (bailarina), **ROCK** (punky), **XUPITO** (dos chupitos) y
+**FESTA** (gorro de fiesta). Salen en la lista del móvil y acumulados en cada
+tarjeta del mur.
+
+Se cambian en `estado.js` (`REACCIONS`): añade el id y deja la imagen en
+`public/reaccions/<id>.png`. El servidor solo acepta ids de esa lista — si no,
+cualquiera podría pedir `../../loquesea` como reacción. Un voto por pato y por
+móvil (`localStorage`); puedes darle a varios patos distintos en la misma
+canción.
+
+## Moderación
+
+El DJ puede borrar. En la página de la gente, abajo del todo, hay un enlace
+discreto («· sóc el DJ ·»): metes la clave y cada canción gana un botón
+**«✕ Esborrar del mur»**. Borra la petición y su foto de memoria, así deja de
+servirse también para quien tuviera la URL. Es lo único con clave en toda la
+aplicación.
+
+Además:
+
+1. **Filtro de palabras** en `estado.js` (`PALABRAS_BLOQUEADAS`), castellano y
+   catalán. **Amplíala con lo que se diga en Benicarló antes de la fiesta.** Escribe las entradas sin acentos (`mongolic`, no
+   `mongòlic`): el filtro normaliza antes de comparar. No pilla `p·u·t·a` ni
+   leetspeak.
+2. **Botón nuclear**: reiniciar el servidor. Borra todo y la fiesta empieza de
+   cero.
+
+La clave por defecto es `arjup`; `ARRANCAR.command` la pone en `arjup2026`.
+Cámbiala antes de la fiesta editando ese archivo.
+
+## Fotos
+
+El móvil las reduce a 1200 px y JPEG antes de subirlas (una foto de cámara son
+4 MB y en el proyector no se nota la diferencia), y las endereza leyendo la
+orientación EXIF con `createImageBitmap` — sin eso, medio carrete del iPhone
+saldría de lado en la pared. El campo no lleva `capture`, así que en iPhone se
+puede elegir del carrete y no solo disparar la cámara.
+
+El servidor rechaza lo que no sea JPG/PNG/WebP de verdad — comprueba la firma
+del archivo, no lo que el navegador diga, para que nadie cuele un SVG con
+scripts en el proyector. Tope 600 KB por foto, 60 fotos con imagen en memoria:
+las más viejas sueltan la imagen y conservan el texto.
+
+Los bytes se piden a `/foto/:id` aparte del JSON, así el mur cachea cada imagen
+en vez de recibirla en cada actualización.
+
+## Logo y QR
+
+- `public/logo.png` — ya está el de L'Arjup. Sale en las dos páginas y como
+  favicon.
+- `public/qr.png` — genera un QR apuntando a la dirección de arriba y déjalo
+  ahí; aparece solo en la esquina del mur. Si no existe, no pasa nada. Ojo: si
+  la IP cambia, hay que regenerarlo.
+
+## Desplegar
+
+Cualquier host que corra Node: Railway, Render, Fly, un VPS. Apunta
+`arjuponmela.com` ahí y pon `CLAVE_DJ` como variable de entorno (`PORT` es
+opcional), más `DIRECCION` con tu dominio. El `.command` y los dos `.html` son
+solo para levantarlo en tu portátil.
+
+## Aguante: qué pasa con 100 personas a la vez
+
+Medido, no supuesto. `node prova-carrega.js` con el servidor arrancado: 100
+móviles con el stream abierto, mandando peticiones y reacciones sin parar.
+
+| | Antes | Ahora |
+|---|---|---|
+| Datos enviados (10 s) | 4.126 MB | **16 MB** |
+| Por segundo | 383 MB/s | **1,5 MB/s** |
+| Por móvil y minuto | 230 MB/min | **0,9 MB/min** |
+
+El problema no era el número de peticiones: era que **cada toque de un pato
+mandaba el estado entero a cada móvil conectado**. Dos cambios lo arreglaron:
+
+1. **Avisos agrupados** (`MS_ENTRE_AVISOS` en `server.js`): pase lo que pase
+   salen como mucho 2 mensajes por segundo. Medio segundo de retraso que no
+   nota nadie.
+2. **Solo viajan las 50 más recientes** (`MAX_ENVIADAS` en `estado.js`): el mur
+   enseña 40 y el móvil 30, mandar las 200 de memoria era tirar bytes.
+
+**Memoria**: con 240 fotos de tamaño real (180 KB) se queda en **119 MB**. En el
+peor caso imaginable — 400 fotos apuradas al tope de 600 KB — sube a 299 MB y
+**ahí se queda**, no crece más: las fotos viejas sueltan la imagen. El plan free
+de Render da 512 MB, así que entra con holgura.
+
+**Lo que no aguantaría**: subir el tope de foto o `MAX_FOTOS` mucho. 60 fotos ×
+600 KB ya son 36 MB solo de imágenes, y el vaivén de convertirlas multiplica el
+consumo. Si alguna vez hace falta más, hay que guardarlas en disco o en un
+servicio aparte, no en memoria.
+
+## Límites conocidos
+
+- Todo vive en memoria, fotos incluidas: si el servidor se reinicia, la fiesta
+  empieza de cero. Es una noche, así que vale.
+- El límite de 1 petición cada 15 s va por token de `localStorage`, no por IP
+  (en una fiesta todos los móviles salen por el mismo router y limitar por IP
+  bloquearía a la sala entera). Se salta borrando datos del navegador — frena
+  el spam sin querer, no a alguien empeñado.
+- El contador de móviles cuenta pestañas abiertas, no personas. Cuenta también
+  el mur.
+- La clave del DJ se guarda en `sessionStorage`: si cierras la pestaña, vuelves
+  a meterla. A propósito, para que un móvil prestado no se quede abierto.
+- Sin buscador de Spotify: la gente escribe el título a mano.
+- El ratón se esconde solo a los 3 segundos quieto y vuelve al moverlo.
+
+## El agujero que sí podía tirar el servidor
+
+Node solo tiene un proceso. Si una petición lanza una excepción que nadie caza,
+**no muere esa conexión: muere el proceso entero**, y con él la fiesta para las
+100 personas a la vez.
+
+Lo comprobé mandando un `POST /api/peticion` con el cuerpo `null` (JSON válido,
+pero no es un objeto): la línea `cuerpo.token` explotaba con
+`TypeError: Cannot read properties of null`, y como `http.createServer(async...)`
+no espera la promesa que le devuelve el handler, esa excepción se convertía en
+un rechazo sin cazar y Node se cerraba solo. Reproducido de verdad, no en
+teoría: un `curl` bastaba para apagar la fiesta.
+
+Dos capas ahora:
+
+1. **La causa**: `leerCuerpo()` normaliza cualquier JSON que no sea un objeto
+   (`null`, un número, un texto, un array) a `{}` antes de que ninguna ruta lo
+   toque.
+2. **La red**: todo el manejador vive dentro de un `try/catch`
+   (`gestionar()` en `server.js`). Cualquier excepción — esta o una que no se
+   me haya ocurrido — devuelve 500 a esa petición y dice el proceso vivo para
+   todas las demás. Además, `process.on('uncaughtException'/'unhandledRejection')`
+   como último resguardo para lo que corra fuera del ciclo de una petición.
+
+Probado con una excepción inventada a propósito en una ruta que no existe en el
+código real, solo para confirmar que la red caza cosas que no anticipé: 500 al
+cliente, el servidor sigue vivo, sigue aceptando peticiones normales después.
+
+## Comprobar que sigue bien
+
+```bash
+npm test
+```
+
+Y si tocas algo del stream, vuelve a medir el aguante:
+
+```bash
+MOBILS=100 SEGONS=10 node prova-carrega.js
+```

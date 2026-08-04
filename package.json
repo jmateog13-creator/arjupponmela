@@ -1,0 +1,14 @@
+{
+  "name": "arjuponmela",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Muro de peticiones en vivo para proyectar en una fiesta",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node estado.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
