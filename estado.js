@@ -166,7 +166,62 @@ function publico() {
   }
 }
 
-module.exports = { estado, REACCIONS, añadir, reaccionar, esborrar, buscar, publico, limpiar, bloqueada }
+// --- Aguantar un reinicio ----------------------------------------------
+// Una noche entera es mucho rato para que un tropiezo se lleve por delante
+// tres horas de mur. Se guarda solo el texto: los bytes de las fotos harían
+// el fichero enorme y no compensa. Al volver, las peticiones siguen ahí sin
+// foto, que es exactamente lo que ya sabe pintar cuando una foto se poda.
+function instantania() {
+  return {
+    siguienteId: estado.siguienteId,
+    peticiones: estado.peticiones.map((p) => ({
+      id: p.id, cancion: p.cancion, nombre: p.nombre, missatge: p.missatge,
+      reacciones: p.reacciones, ts: p.ts,
+    })),
+  }
+}
+
+// Un id tiene que ser un entero de verdad y de tamaño razonable. `Number
+// .isFinite` no basta: con un id de 9e99 colado en el fichero, `9e99 + 1` da
+// otra vez 9e99, el contador se queda clavado y TODAS las canciones nuevas
+// comparten el mismo id — el mur y el móvil se vuelven locos toda la noche.
+const MAX_ID = 1e9
+const idValido = (id) => Number.isSafeInteger(id) && id > 0 && id < MAX_ID
+
+function restaurar(datos) {
+  if (!datos || !Array.isArray(datos.peticiones)) return 0
+  const vistos = new Set()
+  estado.peticiones = datos.peticiones
+    .filter((p) => p && typeof p.cancion === 'string' && idValido(p.id))
+    // Ids repetidos fuera: con dos iguales, reaccionar le sumaría siempre a la
+    // primera y la segunda no se podría ni borrar.
+    .filter((p) => !vistos.has(p.id) && vistos.add(p.id))
+    .slice(0, MAX_PETICIONES)
+    .map((p) => ({
+      id: p.id,
+      cancion: limpiar(p.cancion, MAX_CANCION),
+      nombre: limpiar(p.nombre, MAX_NOMBRE),
+      missatge: limpiar(p.missatge, MAX_MISSATGE),
+      foto: null,
+      reacciones: (p.reacciones && typeof p.reacciones === 'object' && !Array.isArray(p.reacciones))
+        ? Object.fromEntries(Object.entries(p.reacciones)
+            .filter(([k, v]) => IDS_REACCIO.includes(k) && Number.isFinite(v) && v >= 0))
+        : {},
+      ts: Number.isFinite(p.ts) ? p.ts : Date.now(),
+    }))
+
+  // El id que sigue nunca puede pisar uno ya usado: si se repitiera, el mur y
+  // el móvil reaprovecharían la tarjeta vieja para una canción nueva.
+  const mayor = estado.peticiones.reduce((n, p) => Math.max(n, p.id), 0)
+  const guardado = idValido(datos.siguienteId) ? datos.siguienteId : 1
+  estado.siguienteId = Math.max(guardado, mayor + 1)
+  return estado.peticiones.length
+}
+
+module.exports = {
+  estado, REACCIONS, añadir, reaccionar, esborrar, buscar, publico, limpiar, bloqueada,
+  instantania, restaurar,
+}
 
 if (require.main === module) {
   const assert = require('assert')
@@ -244,6 +299,56 @@ if (require.main === module) {
   assert.strictEqual(publico().peticiones.length, antes - 1)
   assert.strictEqual(buscar(f.peticion.id), undefined, 'y su foto ya no se sirve')
   assert.strictEqual(esborrar(f.peticion.id), false, 'borrar dos veces no rompe')
+
+  // --- aguantar un reinicio ---
+  const copia = instantania()
+  assert.ok(!JSON.stringify(copia).includes('"datos"'), 'los bytes de foto no se guardan')
+
+  const antesTotal = publico().peticiones.length
+  estado.peticiones = []
+  estado.siguienteId = 1
+  assert.strictEqual(restaurar(copia), Math.min(antesTotal, MAX_PETICIONES) ||
+    copia.peticiones.length, 'vuelven todas')
+  assert.strictEqual(publico().peticiones[0].cancion, copia.peticiones[0].cancion, 'y en el mismo orden')
+  assert.deepStrictEqual(buscar(r.peticion.id).reacciones, { dj: 2, rock: 1 }, 'con sus votos')
+  assert.strictEqual(publico().peticiones.find((p) => p.id === r.peticion.id).foto, false,
+    'sin foto tras el reinicio, y el JSON lo dice')
+
+  // El id que sigue no puede pisar uno ya usado: si lo pisara, el mur
+  // reaprovecharía la tarjeta vieja para una canción nueva.
+  assert.ok(estado.siguienteId > Math.max(...estado.peticiones.map((p) => p.id)), 'id sin colisión')
+  const nueva = añadir({ cancion: 'Després del reinici', nombre: '' })
+  assert.ok(nueva.peticion, 'se puede seguir añadiendo')
+  assert.strictEqual(estado.peticiones.filter((p) => p.id === nueva.peticion.id).length, 1, 'id único')
+
+  // Un fichero corrupto o a medio escribir no puede tumbar el arranque.
+  assert.strictEqual(restaurar(null), 0)
+  assert.strictEqual(restaurar({}), 0)
+  assert.strictEqual(restaurar({ peticiones: 'no es una lista' }), 0)
+  assert.strictEqual(restaurar({ peticiones: [null, 42, { cancion: 'sense id' }] }), 0, 'basura fuera')
+  restaurar({ peticiones: [{ id: 1, cancion: 'Bona', reacciones: { inventat: 9, dj: 3 } }] })
+  assert.deepStrictEqual(buscar(1).reacciones, { dj: 3 }, 'reacciones inventadas fuera')
+  assert.ok(!Object.prototype.hasOwnProperty.call(
+    restaurar({ peticiones: [{ id: 1, cancion: 'x', reacciones: { __proto__: 9, dj: 1 } }] }) &&
+    buscar(1).reacciones, '__proto__'), 'nada de tocar el prototipo')
+
+  // Un id absurdo congela el contador: 9e99 + 1 vuelve a ser 9e99, así que
+  // todas las canciones nuevas compartirían id y el mur se volvería loco.
+  restaurar({ peticiones: [{ id: 9e99, cancion: 'id absurd' }, { id: 1, cancion: 'Bona' }] })
+  assert.deepStrictEqual(estado.peticiones.map((p) => p.id), [1], 'id absurdo fuera')
+  assert.ok(Number.isSafeInteger(estado.siguienteId), 'el contador sigue siendo un entero')
+  const a = añadir({ cancion: 'Una', nombre: '' }).peticion
+  const b = añadir({ cancion: 'Altra', nombre: '' }).peticion
+  assert.notStrictEqual(a.id, b.id, 'y sigue dando ids distintos')
+
+  restaurar({ siguienteId: 9e99, peticiones: [{ id: 1, cancion: 'Bona' }] })
+  assert.ok(Number.isSafeInteger(estado.siguienteId), 'siguienteId absurdo tampoco cuela')
+
+  // Dos con el mismo id: reaccionar le sumaría siempre a la primera y la
+  // segunda no se podría ni borrar.
+  restaurar({ peticiones: [{ id: 7, cancion: 'Primera' }, { id: 7, cancion: 'Repetida' }] })
+  assert.strictEqual(estado.peticiones.length, 1, 'id repetido fuera')
+  assert.strictEqual(estado.peticiones[0].cancion, 'Primera', 'se queda la primera')
 
   console.log('estado.js OK')
 }

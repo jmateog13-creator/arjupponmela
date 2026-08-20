@@ -280,15 +280,15 @@
     }
   })
 
-  async function reaccionar(id, reaccio, boton) {
-    const clau = id + ':' + reaccio
+  async function reaccionar(p, reaccio, boton) {
+    const clau = clauDe(p) + ':' + reaccio
     if (meues.has(clau)) return
     meues.add(clau); guardarMeues()
     boton.classList.add('meua')
     await fetch('/api/reaccio', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, reaccio }),
+      body: JSON.stringify({ id: p.id, reaccio, token }),
     }).catch(() => {})
   }
 
@@ -304,6 +304,96 @@
 
   let ultim = { reaccionsDisponibles: [], peticiones: [], connectats: 0 }
 
+  // Cada cançó té la seua fitxa i es queda. Abans es buidava la llista sencera
+  // i es tornava a construir en cada missatge del servidor (fins a dos per
+  // segon): si algú tocava un pato just en eixe moment, el botó desapareixia
+  // sota el dit i el toc no comptava. Ara només canvien els números.
+  // La clau porta el `ts` i no només l'id: si el servidor es reinicia torna a
+  // numerar des de l'1, i amb la clau només per id es reaprofitava la fitxa
+  // vella i es veien cançons que ja no existien. El mur fa el mateix.
+  const clauDe = (p) => p.id + '-' + p.ts
+  const fitxes = new Map() // clau -> { li, nums, botons, esborrar }
+
+  function crearFitxa(p, reaccionsDisponibles) {
+    const li = document.createElement('li')
+
+    const dalt = document.createElement('div'); dalt.className = 'dalt'
+    if (p.foto) {
+      const img = document.createElement('img')
+      img.className = 'miniatura'
+      img.src = '/foto/' + p.id
+      img.alt = ''
+      img.onerror = () => img.remove()
+      dalt.append(img)
+    }
+
+    const txt = document.createElement('div'); txt.className = 'txt'
+    const c = document.createElement('div'); c.className = 'cancion'; c.textContent = p.cancion
+    txt.append(c)
+    if (p.missatge) { const m = document.createElement('div'); m.className = 'missatge'; m.textContent = p.missatge; txt.append(m) }
+    if (p.nombre) { const q = document.createElement('div'); q.className = 'quien'; q.textContent = p.nombre; txt.append(q) }
+    dalt.append(txt)
+    li.append(dalt)
+
+    const nums = new Map()
+    const botons = new Map()
+    const fila = document.createElement('div'); fila.className = 'reaccions'
+    for (const r of reaccionsDisponibles) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'reaccio'
+      b.title = r.etiqueta
+      const img = document.createElement('img')
+      img.src = '/reaccions/' + r.id + '.png'
+      img.alt = r.etiqueta
+      const n = document.createElement('span'); n.className = 'n'
+      b.append(img, n)
+      b.onclick = () => reaccionar(p, r.id, b)
+      fila.append(b)
+      nums.set(r.id, n)
+      botons.set(r.id, b)
+    }
+    li.append(fila)
+
+    // Sempre creat, només amagat: així entrar i eixir del mode DJ no toca res.
+    const x = document.createElement('button')
+    x.className = 'esborrar'
+    x.textContent = '✕ Esborrar del mur'
+    x.onclick = () => esborrar(p.id)
+    li.append(x)
+
+    return { li, nums, botons, esborrar: x }
+  }
+
+  function actualitzarFitxa(f, p) {
+    for (const [id, n] of f.nums) {
+      const valor = String(p.reacciones[id] || 0)
+      if (n.textContent !== valor) n.textContent = valor
+    }
+    for (const [id, b] of f.botons) b.classList.toggle('meua', meues.has(clauDe(p) + ':' + id))
+    f.esborrar.hidden = !clauDj
+  }
+
+  // L'ordre és per vots, i els vots canvien contínuament. Si es reordenara en
+  // cada missatge, la fila que estàs a punt de tocar se't mou. Es congela
+  // mentre algú està tocant la pantalla i es refresca quan para.
+  const CALMA = 4000
+  let ultimToc = 0
+  let ordreFixat = []
+  const tocant = () => { ultimToc = Date.now() }
+  addEventListener('touchstart', tocant, { passive: true })
+  addEventListener('mousedown', tocant)
+
+  function ordenar(peticiones) {
+    if (Date.now() - ultimToc > CALMA || !ordreFixat.length) {
+      ordreFixat = [...peticiones].sort((a, b) => b.total - a.total || b.ts - a.ts).map(clauDe)
+    }
+    const lloc = new Map(ordreFixat.map((clau, i) => [clau, i]))
+    // Les que encara no estaven a l'ordre congelat van al final, per data.
+    const on = (p) => (lloc.has(clauDe(p)) ? lloc.get(clauDe(p)) : Infinity)
+    return [...peticiones].sort((a, b) => on(a) - on(b) || b.ts - a.ts)
+  }
+
   function pintar(datos) {
     ultim = datos
     const gent = $('gent')
@@ -311,58 +401,31 @@
     if (datos.connectats) gent.textContent = '🔴 ' + datos.connectats + (datos.connectats === 1 ? ' mòbil connectat' : ' mòbils connectats')
 
     const lista = $('lista')
-    lista.textContent = ''
     $('vacio').hidden = datos.peticiones.length > 0
 
-    for (const p of [...datos.peticiones].sort((a, b) => b.total - a.total || b.ts - a.ts).slice(0, 30)) {
-      const li = document.createElement('li')
-
-      const dalt = document.createElement('div'); dalt.className = 'dalt'
-      if (p.foto) {
-        const img = document.createElement('img')
-        img.className = 'miniatura'
-        img.src = '/foto/' + p.id
-        img.alt = ''
-        img.onerror = () => img.remove()
-        dalt.append(img)
-      }
-
-      const txt = document.createElement('div'); txt.className = 'txt'
-      const c = document.createElement('div'); c.className = 'cancion'; c.textContent = p.cancion
-      txt.append(c)
-      if (p.missatge) { const m = document.createElement('div'); m.className = 'missatge'; m.textContent = p.missatge; txt.append(m) }
-      if (p.nombre) { const q = document.createElement('div'); q.className = 'quien'; q.textContent = p.nombre; txt.append(q) }
-      dalt.append(txt)
-      li.append(dalt)
-
-      const fila = document.createElement('div'); fila.className = 'reaccions'
-      for (const r of datos.reaccionsDisponibles) {
-        const b = document.createElement('button')
-        b.type = 'button'
-        b.className = 'reaccio' + (meues.has(p.id + ':' + r.id) ? ' meua' : '')
-        b.title = r.etiqueta
-        const img = document.createElement('img')
-        img.src = '/reaccions/' + r.id + '.png'
-        img.alt = r.etiqueta
-        const n = document.createElement('span'); n.className = 'n'
-        n.textContent = p.reacciones[r.id] || 0
-        b.append(img, n)
-        b.onclick = () => reaccionar(p.id, r.id, b)
-        fila.append(b)
-      }
-      li.append(fila)
-
-      if (clauDj) {
-        const x = document.createElement('button')
-        x.className = 'esborrar'
-        x.textContent = '✕ Esborrar del mur'
-        x.onclick = () => esborrar(p.id)
-        li.append(x)
-      }
-
-      lista.append(li)
+    const visibles = ordenar(datos.peticiones).slice(0, 30)
+    const vius = new Set(visibles.map(clauDe))
+    for (const [clau, f] of fitxes) {
+      if (!vius.has(clau)) { f.li.remove(); fitxes.delete(clau) }
     }
+
+    visibles.forEach((p, i) => {
+      const clau = clauDe(p)
+      let f = fitxes.get(clau)
+      if (!f) { f = crearFitxa(p, datos.reaccionsDisponibles); fitxes.set(clau, f) }
+      actualitzarFitxa(f, p)
+      // Moure un node no el destrueix: un toc a mitges segueix comptant.
+      if (lista.children[i] !== f.li) lista.insertBefore(f.li, lista.children[i] || null)
+    })
+
+    // Si l'ordre estava congelat, cal tornar a pintar quan passe la calma: si
+    // no, i el servidor es queda en silenci, la llista es quedaria desordenada
+    // fins que algú tornara a moure alguna cosa.
+    const calma = CALMA - (Date.now() - ultimToc)
+    clearTimeout(repintarDespres)
+    if (calma > 0) repintarDespres = setTimeout(() => pintar(ultim), calma + 50)
   }
+  let repintarDespres = null
 
   // ---- mode DJ: només per a esborrar ----
   let clauDj = sessionStorage.getItem('clauDJ') || ''

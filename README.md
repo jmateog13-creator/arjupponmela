@@ -11,9 +11,10 @@ Cero dependencias. Solo Node.
 
 ## Arrancar: los tres archivos, por orden
 
-1. **`1 - ARRANCAR.command`** — doble clic. Levanta el servidor y abre las dos
-   pestañas solo. **No cierres la ventana negra** durante la fiesta: si la
-   cierras, se apaga todo. La clave para borrar se cambia en su primera línea.
+1. **`1 - ARRANCAR.command`** — doble clic. Levanta el servidor y abre solo
+   las tres pestañas: el mur, la vista de la gente y la del enlace con el QR.
+   **No cierres la ventana negra** durante la fiesta: si la cierras, se apaga
+   todo. La clave para borrar está en la línea `export CLAVE_DJ=…`, arriba.
 2. **`2 - EL MUR.html`** — doble clic en el ordenador del proyector. Lleva al
    mur; una vez dentro, doble clic para pantalla completa.
 3. **`3 - PER A LA PENYA.html`** — doble clic. Te enseña el enlace que hay que
@@ -170,9 +171,47 @@ en vez de recibirla en cada actualización.
 
 - `public/logo.png` — ya está el de L'Arjup. Sale en las dos páginas y como
   favicon.
-- `public/qr.png` — genera un QR apuntando a la dirección de arriba y déjalo
-  ahí; aparece solo en la esquina del mur. Si no existe, no pasa nada. Ojo: si
-  la IP cambia, hay que regenerarlo.
+- El QR lo genera el propio servidor en `/qr.svg`, con la dirección de esa
+  noche. Sale en la esquina del mur y en «3 - PER A LA PENYA». No hay que
+  prepararlo ni regenerarlo: si el portátil cambia de wifi y la IP cambia,
+  basta con reiniciar y el QR ya apunta al sitio nuevo.
+
+  Lo dibuja `qr.js`, sin dependencias (corrección M, versiones 1 a 6, hasta
+  108 caracteres). `node qr.js` comprueba Reed-Solomon, las cadenas de
+  formato y una huella de una matriz ya validada con un lector real.
+
+## Aguantar la noche
+
+Medido con 300 móviles conectados a la vez, machacando mucho más de lo que
+machaca gente real:
+
+| | antes | ahora |
+|---|---|---|
+| tráfico sostenido | 4,52 MB/s (36 Mbps) | **0,26 MB/s (2 Mbps)** |
+| por móvil y minuto | 926 KB | **53 KB** |
+| primer mensaje al entrar | 19,1 KB | **0,2 KB** |
+
+Tres cosas lo consiguen, y las tres importan:
+
+- **El stream va comprimido** (`gzip`, `Content-Encoding`). El mensaje son
+  ~10 KB de JSON con el texto de 50 canciones que no cambia nunca; comprimido
+  se queda en ~1 KB. El navegador lo descomprime solo.
+- **Un aviso por segundo** como mucho, pase lo que pase (`MS_ENTRE_AVISOS`).
+- **Los bytes de las fotos nunca van por el stream**, se piden a `/foto/:id`.
+
+Y para que la noche no se caiga:
+
+- **`estat.json`** — el texto del mur se guarda cada 5 segundos y se recupera
+  al arrancar. Probado con `kill -9`: vuelven las canciones y sus votos. Las
+  fotos no se guardan (abultan); las páginas ya saben pintar una canción sin
+  foto. Un fichero corrupto u hostil no impide arrancar.
+- **`caffeinate`** — `ARRANCAR.command` impide que el portátil se duerma
+  mientras el servidor viva. Si se duerme, se acaba la fiesta.
+- **Si cambia la IP** (el portátil se reengancha al wifi y el router le da otra),
+  el servidor lo detecta en 30 s y actualiza la dirección del mur y el QR solos.
+
+Memoria: unos 190 MB con 300 conectados, y con 700 fotos subidas se queda en
+~360 MB y deja de crecer (sólo se guardan las 60 fotos más recientes).
 
 ## Desplegar
 

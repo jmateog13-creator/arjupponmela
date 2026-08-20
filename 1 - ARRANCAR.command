@@ -32,6 +32,10 @@ fi
 node server.js &
 SERVIDOR=$!
 
+# Que el portàtil no s'adorma a mitja festa: si s'adorm, s'acaba tot. El
+# `-w` fa que este guardià se'n vaja tot sol quan el servidor pare.
+caffeinate -dimsu -w "$SERVIDOR" 2>/dev/null &
+
 # Si el servidor peta al arrancar, no obrim pestanyes a un lloc buit.
 sleep 1.5
 if ! kill -0 "$SERVIDOR" 2>/dev/null; then
@@ -45,14 +49,15 @@ fi
 open "http://localhost:$PORT/mur"
 sleep 0.5
 open "http://localhost:$PORT/"
+sleep 0.5
+# També l'enllaç per al grup: porta el QR ja fet amb la IP d'esta nit.
+open "3 - PER A LA PENYA.html"
 
 echo ""
-echo "  ✓ Tot llest. S'han obert dues pestanyes:"
-echo "      · EL MUR    → arrossega-la al projector i fes doble clic per a pantalla completa"
-echo "      · LA GENT   → així és com ho veurà la penya"
-echo ""
-echo "  Per a passar l'enllaç al grup, obri «3 - PER A LA PENYA.html»"
-echo "  (o mira l'adreça de dalt, la de «para los móviles»)."
+echo "  ✓ Tot llest. S'han obert tres pestanyes:"
+echo "      · EL MUR      → arrossega-la al projector i fes doble clic per a pantalla completa"
+echo "      · LA GENT     → així és com ho veurà la penya"
+echo "      · PER A LA PENYA → l'enllaç i el QR per a passar pel grup"
 echo ""
 echo "  Clau per a esborrar: $CLAVE_DJ"
 echo ""

@@ -30,6 +30,8 @@
   }
   button.principal { background: var(--rojo); border: 0; }
   .nota { color: var(--gris); font-size: 14px; margin: 26px 0 0; }
+  #qr { display: block; width: 100%; max-width: 260px; margin: 18px auto 4px; border-radius: 12px; background: #fff; padding: 10px; }
+  .peu-qr { text-align: center; color: var(--gris); font-size: 13px; margin: 0; }
   .nota b { color: #fff; }
   .error h2 { color: var(--rojo-claro); font-size: 20px; margin: 0 0 10px; }
 </style>
@@ -55,6 +57,9 @@
       <div class="enllac" id="enllac"></div>
       <button type="button" class="principal" id="copiar">📋 Copiar l'enllaç</button>
       <a class="boto" id="obrir" href="#" target="_blank">Obrir-lo ací per a provar-lo</a>
+
+      <img id="qr" src="http://localhost:3000/qr.svg" alt="" onerror="this.remove()">
+      <p class="peu-qr">…o que apunten la càmera ací mateix.</p>
     </div>
 
     <p class="nota">

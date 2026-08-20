@@ -4,7 +4,9 @@ const http = require('http')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
+const zlib = require('zlib')
 const app = require('./estado')
+const qr = require('./qr')
 
 const PUERTO = process.env.PORT || 3000
 const CLAVE_DJ = process.env.CLAVE_DJ || 'arjup'
@@ -22,7 +24,23 @@ function ipDeLaRed() {
   return 'localhost'
 }
 
-const DIRECCION = process.env.DIRECCION || `${ipDeLaRed()}:${process.env.PORT || 3000}`
+let DIRECCION = process.env.DIRECCION || `${ipDeLaRed()}:${PUERTO}`
+let QR_SVG = qr.svg(`http://${DIRECCION}/`)
+
+// Si el portátil se reengancha al wifi, el router puede darle otra IP. Cuando
+// pasa, la dirección de la pared y el QR apuntan a un sitio que ya no existe y
+// nadie más puede entrar en toda la noche. Se revisa cada medio minuto: el mur
+// coge la nueva del stream él solo, sin tocar nada.
+if (!process.env.DIRECCION) {
+  setInterval(() => {
+    const ahora = `${ipDeLaRed()}:${PUERTO}`
+    if (ahora === DIRECCION) return
+    console.log(`  ⚠  la IP ha canviat: ara és http://${ahora}  (el mur i el QR ja s'han actualitzat)`)
+    DIRECCION = ahora
+    QR_SVG = qr.svg(`http://${DIRECCION}/`)
+    emitir()
+  }, 30000).unref()
+}
 
 // --- SSE ---------------------------------------------------------------
 const clientes = new Set()
@@ -35,13 +53,21 @@ function estadoPublico() {
 
 // Agrupar los avisos es lo que hace que esto aguante una fiesta. Sin ello,
 // cada toque de un pato mandaba el estado entero a cada móvil conectado: con
-// 100 móviles medimos 383 MB/s. Ahora como mucho salen dos mensajes por
-// segundo pase lo que pase, y el retraso no lo nota nadie.
-const MS_ENTRE_AVISOS = 500
+// 100 móviles medimos 383 MB/s. Ahora sale un aviso por segundo pase lo que
+// pase, y el retraso no lo nota nadie.
+//
+// A 500 ms y con 300 móviles medimos 4,5 MB/s (36 Mbps) sostenidos, que en el
+// wifi de un local no se sostiene. A un aviso por segundo se queda en la
+// mitad, y con el gzip de abajo baja de ahí. Un contador que tarda un segundo
+// en subir nadie lo nota; una pared congelada porque el wifi va lleno, sí.
+const MS_ENTRE_AVISOS = 1000
 let hayCambios = false
 
+// Único sitio por el que pasa cualquier cambio, así que también es el sitio
+// donde se marca que hay que guardar en disco.
 function emitir() {
   hayCambios = true
+  porGuardar = true
 }
 
 function emitirAhora() {
@@ -71,6 +97,19 @@ function demasiadoRapido(token) {
   if (ultimaPeticion.size > 5000) ultimaPeticion.clear()
   ultimaPeticion.set(token, ahora)
   return false
+}
+
+// Una reacción por móvil, canción y pato. La página ya lo controla con
+// localStorage, pero eso solo frena a quien usa la página: un bucle de `curl`
+// subía un contador a millones y clavaba una canción arriba del mur toda la
+// noche. La cuenta buena es esta, la del navegador solo pinta el botón.
+// ponytail: en memoria y sin caducidad — 100 personas × 50 canciones × 5 patos
+// son 25 000 claves cortas; si algún día se desmadra, caduca por tiempo.
+const yaReaccionado = new Set()
+
+function recordarReaccion(clave) {
+  if (yaReaccionado.size > 200000) yaReaccionado.clear()
+  yaReaccionado.add(clave)
 }
 
 // --- Helpers -----------------------------------------------------------
@@ -141,7 +180,7 @@ async function gestionar(req, res) {
 
   // Un GET simple no lleva preflight, pero si algún navegador lo manda, que no
   // se quede sin respuesta: la página diría «servidor apagado» sin serlo.
-  if (req.method === 'OPTIONS' && ruta === '/api/adreca') {
+  if (req.method === 'OPTIONS' && (ruta === '/api/adreca' || ruta === '/qr.svg')) {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -165,23 +204,64 @@ async function gestionar(req, res) {
       return res.end(JSON.stringify({ adreca: DIRECCION }))
     }
 
-    if (ruta === '/stream') {
+    // El QR de la dirección de arriba: sale en el mur y en «3 - PER A LA
+    // PENYA». Escanear es lo que hace que nadie tenga que teclear una IP.
+    // Origen cruzado porque ese fichero se abre como file://.
+    if (ruta === '/qr.svg') {
       res.writeHead(200, {
+        'Content-Type': 'image/svg+xml; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-cache',
+      })
+      return res.end(QR_SVG)
+    }
+
+    if (ruta === '/stream') {
+      // El mensaje son ~10 KB de JSON con el texto de 50 canciones, y el texto
+      // no cambia nunca: sólo suben los contadores. Comprimirlo lo deja en
+      // ~1 KB. Con 300 móviles eso es la diferencia entre saturar el wifi del
+      // local y no notarlo. El navegador lo descomprime solo, así que las dos
+      // páginas no se enteran de nada.
+      const comprime = /\bgzip\b/.test(req.headers['accept-encoding'] || '')
+
+      const cabeceras = {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
-      })
-      clientes.add(res)
+      }
+      if (comprime) cabeceras['Content-Encoding'] = 'gzip'
+      res.writeHead(200, cabeceras)
+
+      // Z_SYNC_FLUSH en cada escritura: sin esto gzip se guarda los bytes
+      // esperando llenar el bloque y la pared se queda congelada aunque el
+      // servidor esté mandando. windowBits/memLevel bajos a posta: cada móvil
+      // tiene su propio contexto de compresión y con 300 la memoria cuenta.
+      const salida = comprime
+        ? zlib.createGzip({ flush: zlib.constants.Z_SYNC_FLUSH, windowBits: 14, memLevel: 7 })
+        : res
+      if (comprime) {
+        salida.pipe(res)
+        salida.on('error', () => { clientes.delete(salida); res.destroy() })
+      }
+
+      clientes.add(salida)
       // Solo a quien acaba de entrar. Avisar a todos en cada conexión hacía
       // que abrir 100 móviles disparara 100 envíos completos a 100 clientes.
-      res.write(`data: ${JSON.stringify(estadoPublico())}\n\n`)
+      salida.write(`data: ${JSON.stringify(estadoPublico())}\n\n`)
       emitir() // el resto verá subir el contador en el próximo aviso agrupado
       // Latido como evento de verdad, no como comentario `: ping`: los
       // comentarios no disparan nada en el navegador, y la pared necesita una
       // señal de vida para distinguir «no pasa nada» de «se cayó la conexión».
-      const latido = setInterval(() => res.write('event: batec\ndata: 1\n\n'), 20000)
-      req.on('close', () => { clearInterval(latido); clientes.delete(res); emitir() })
+      const latido = setInterval(() => {
+        try { salida.write('event: batec\ndata: 1\n\n') } catch { /* ya se ha ido */ }
+      }, 20000)
+      req.on('close', () => {
+        clearInterval(latido)
+        clientes.delete(salida)
+        if (comprime) salida.destroy()
+        emitir()
+      })
       return
     }
 
@@ -226,7 +306,20 @@ async function gestionar(req, res) {
     }
 
     if (ruta === '/api/reaccio') {
-      if (!app.reaccionar(Number(cuerpo.id), cuerpo.reaccio)) return json(res, 400, { error: 'no val' })
+      const token = app.limpiar(cuerpo.token, 40)
+      if (!token) return json(res, 400, { error: 'sin token' })
+
+      const id = Number(cuerpo.id)
+      const clave = `${token}:${id}:${cuerpo.reaccio}`
+      // Repetir es un doble toque, no un error: contestamos que sí y no
+      // sumamos. Si diéramos error, el móvil pintaría un aviso rojo por
+      // tocar dos veces el mismo pato.
+      if (yaReaccionado.has(clave)) return json(res, 200, { ok: true })
+
+      // Apuntar solo si ha contado de verdad: si la canción aún no existe o
+      // el pato no vale, un reintento legítimo tiene que poder sumar.
+      if (!app.reaccionar(id, cuerpo.reaccio)) return json(res, 400, { error: 'no val' })
+      recordarReaccion(clave)
       emitir()
       return json(res, 200, { ok: true })
     }
@@ -246,6 +339,38 @@ async function gestionar(req, res) {
   }
 
   json(res, 404, { error: 'no encontrado' })
+}
+
+// --- Aguantar un reinicio ----------------------------------------------
+// Tres horas de mur no se pueden ir porque alguien cierre la ventana negra o
+// el portátil se reinicie. Se guarda el texto en un fichero al lado y se
+// recupera al arrancar. Las fotos no: abultan y sin ellas se ve igual de bien.
+const FICHERO = path.join(__dirname, 'estat.json')
+let porGuardar = false
+
+function guardar() {
+  if (!porGuardar) return
+  porGuardar = false
+  try {
+    // Escribir en un temporal y renombrar: si se corta la luz a media
+    // escritura, el fichero bueno sigue entero en vez de quedar a medias.
+    const temporal = FICHERO + '.tmp'
+    fs.writeFileSync(temporal, JSON.stringify(app.instantania()))
+    fs.renameSync(temporal, FICHERO)
+  } catch (e) {
+    console.error('No s\'ha pogut guardar l\'estat:', e.message)
+  }
+}
+
+try {
+  const recuperadas = app.restaurar(JSON.parse(fs.readFileSync(FICHERO, 'utf8')))
+  if (recuperadas) console.log(`  · recuperades ${recuperadas} cançons de l'última vegada`)
+} catch { /* primera vez, o fichero ilegible: se empieza de cero */ }
+
+setInterval(guardar, 5000).unref()
+// Ctrl-C y cierre de la ventana: guardar antes de irse.
+for (const senyal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(senyal, () => { guardar(); process.exit(0) })
 }
 
 // Red final, para lo que ni el try/catch de arriba llegue a cazar (código que

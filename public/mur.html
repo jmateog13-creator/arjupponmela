@@ -129,7 +129,7 @@
   .llamada { font-size: 1.8vh; color: var(--gris); font-weight: 600; }
   .url { font-size: 4.2vh; font-weight: 900; letter-spacing: -.02em; line-height: 1; color: #fff; }
   .url em { font-style: normal; color: var(--rojo-claro); }
-  #qr { height: 10vh; width: 10vh; border-radius: 1vh; background: #fff; padding: .6vh; display: none; }
+  #qr { height: 16vh; width: 16vh; border-radius: 1vh; background: #fff; padding: .8vh; display: none; }
 </style>
 </head>
 <body>
@@ -153,7 +153,7 @@
       <div class="llamada">Demana la teua cançó a</div>
       <div class="url" id="adreca">arjuponmela<em>.com</em></div>
     </div>
-    <img id="qr" src="/qr.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
+    <img id="qr" src="/qr.svg" alt="" onload="this.style.display='block'" onerror="this.remove()">
   </footer>
 
 <script>
@@ -316,7 +316,6 @@
     if (visibles.length && clauDe(visibles[0]) !== ultimaId) {
       ultimaId = clauDe(visibles[0])
       anarA(0)
-      reprogramarPas()
       return
     }
 
