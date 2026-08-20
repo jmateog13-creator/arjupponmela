@@ -1,0 +1,66 @@
+# Desplegament a Render des de github.com/jmateog13-creator/arjupponmela.
+# En Render: «New > Blueprint», tria el repo, i ho llig tot d'ací.
+#
+# Per què no GitHub Pages: Pages només servix fitxers, no executa Node. La
+# pàgina carregaria i prou — `POST /api/peticion` donaria 404, `/stream` no
+# existiria i `/qr.svg` tampoc, que el dibuixa el servidor. El mur estaria mort.
+#
+# Per què no el portàtil: els mòbils de la penya no estaran mai en el wifi del
+# local, i una IP 192.168.x.x no existix fora d'eixa xarxa.
+
+services:
+  - type: web
+    name: arjupponmela        # d'ací ix https://arjupponmela.onrender.com
+    runtime: node
+    region: frankfurt         # el més pròxim a Benicarló dels que hi ha
+    plan: free                # <-- llig LA NOTA DEL PLA, al final
+    buildCommand: npm install # no hi ha dependències, però Render vol el pas
+    startCommand: node server.js
+    healthCheckPath: /
+
+    # UNA sola instància, i això no és negociable. Les fotos, qui està
+    # connectat al stream i qui ja ha reaccionat viuen en memòria del procés:
+    # amb dos instàncies cada mòbil veuria mitja festa, la seua o l'altra,
+    # segons on l'haguera enviat el balancejador.
+    numInstances: 1
+
+    envVars:
+      # L'adreça NO cal posar-la: Render publica el nom de host que t'ha tocat
+      # en RENDER_EXTERNAL_HOSTNAME i el servidor l'agafa d'ahí. El QR, el mur i
+      # «3 - SOCIS.html» ixen sols amb https i el domini bo.
+      #
+      # Si algun dia compres arjupponmela.com, afig-lo en Settings > Custom
+      # Domains i posa ací una variable DIRECCION amb el domini: mana sobre tot.
+      #
+      # Generada per Render, no visible en el repositori. Es llig en el panell,
+      # Environment. Publicat açò importa: qui la tinga pot buidar el mur, i el
+      # servidor es nega a arrancar si es queda la de per defecte.
+      - key: CLAVE_DJ
+        generateValue: true
+      - key: NODE_VERSION
+        value: "22"
+
+# LA NOTA DEL PLA
+#
+# En free això desplega i funciona, però hi ha dos coses que has de saber:
+#
+#  1. S'adorm als 15 minuts sense visites i tarda ~50 s a despertar. A mitja
+#     festa no passa (hi ha tràfic constant), però el PRIMER que escanege el QR
+#     es menja eixos 50 segons mirant una pantalla en blanc — i eixe primer sol
+#     ser el que decidix si això s'usa o no. Truc barat: obri l'enllaç tu cinc
+#     minuts abans de començar i ja estarà despert.
+#
+#  2. No hi ha disc, així que cada desplegament i cada reinici es porta per
+#     davant el mur sencer. Durant la festa no hauria de reiniciar-se, però si
+#     ho fa, es comença de zero.
+#
+# Per a la nit de la festa, el pla starter (7 $/mes, es cancel·la l'endemà) lleva
+# les dos coses. Canvia `plan: free` per `plan: starter` i afig:
+#
+#     envVars:
+#       - key: ESTAT
+#         value: /data/estat.json
+#     disk:
+#       name: estat
+#       mountPath: /data
+#       sizeGB: 1

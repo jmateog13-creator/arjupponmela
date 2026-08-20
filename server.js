@@ -12,9 +12,18 @@ const PUERTO = process.env.PORT || 3000
 const CLAVE_DJ = process.env.CLAVE_DJ || 'arjup'
 const PUBLICO = path.join(__dirname, 'public')
 
-// La dirección que tiene que teclear la gente. `localhost` solo vale en este
-// portátil: los móviles necesitan la IP de este ordenador en el wifi del local.
-// Si despliegas en un dominio, ponlo en DIRECCION y manda sobre todo esto.
+// Dos modos, y lo que decide cuál es si hay un nombre de host publicado:
+//
+//   LOCAL     el portátil sirve la fiesta en el wifi del local. La dirección
+//             es su IP, cambia cuando cambia el router, y va por http.
+//   PUBLICAT  desplegado en internet. El nombre sale de `DIRECCION` si tienes
+//             dominio propio, y si no del que te haya dado el proveedor
+//             (`arjupponmela.onrender.com`). Va por https en los dos casos.
+//
+// El esquema hay que decirlo, no se puede deducir: el proveedor termina el TLS
+// por su cuenta y a este proceso le llega la petición en claro por el puerto
+// que le toque, así que desde aquí dentro un despliegue con https es
+// indistinguible de un http pelado.
 function ipDeLaRed() {
   for (const tarjetas of Object.values(os.networkInterfaces())) {
     for (const t of tarjetas || []) {
@@ -24,22 +33,49 @@ function ipDeLaRed() {
   return 'localhost'
 }
 
-let DIRECCION = process.env.DIRECCION || `${ipDeLaRed()}:${PUERTO}`
-let QR_SVG = qr.svg(`http://${DIRECCION}/`)
+// Render publica el nombre de host que te ha tocado en el entorno. Cogerlo de
+// ahí evita el paso de «copia la URL que te ha salido y pégala en DIRECCION»,
+// que es justo donde se falla: si te la dejas, el QR de la pared anuncia la IP
+// local del contenedor —una `10.x` que no existe para nadie— y todo parece ir
+// bien hasta que alguien intenta escanear.
+const ANFITRIO = process.env.DIRECCION || process.env.RENDER_EXTERNAL_HOSTNAME || ''
+const PUBLICAT = Boolean(ANFITRIO)
+const ESQUEMA = process.env.ESQUEMA || (PUBLICAT ? 'https' : 'http')
+
+let DIRECCION = ANFITRIO || `${ipDeLaRed()}:${PUERTO}`
+// Un único sitio donde se arma la URL. Antes el `http://` estaba a fuego en
+// las dos llamadas al QR y otra vez en «3 - SOCIS.html»: contra un dominio con
+// TLS eso es un salto de más en el mejor caso y un aviso de «no segur» en el
+// peor, justo en el momento de escanear.
+let ENLLAC = `${ESQUEMA}://${DIRECCION}/`
+let QR_SVG = qr.svg(ENLLAC)
 
 // Si el portátil se reengancha al wifi, el router puede darle otra IP. Cuando
 // pasa, la dirección de la pared y el QR apuntan a un sitio que ya no existe y
 // nadie más puede entrar en toda la noche. Se revisa cada medio minuto: el mur
 // coge la nueva del stream él solo, sin tocar nada.
-if (!process.env.DIRECCION) {
+// Publicado esto sobra: un dominio no se mueve.
+if (!PUBLICAT) {
   setInterval(() => {
     const ahora = `${ipDeLaRed()}:${PUERTO}`
     if (ahora === DIRECCION) return
-    console.log(`  ⚠  la IP ha canviat: ara és http://${ahora}  (el mur i el QR ja s'han actualitzat)`)
+    console.log(`  ⚠  la IP ha canviat: ara és ${ESQUEMA}://${ahora}  (el mur i el QR ja s'han actualitzat)`)
     DIRECCION = ahora
-    QR_SVG = qr.svg(`http://${DIRECCION}/`)
+    ENLLAC = `${ESQUEMA}://${DIRECCION}/`
+    QR_SVG = qr.svg(ENLLAC)
     emitir()
   }, 30000).unref()
+}
+
+// En local la clave del DJ es un secreto de sala y `arjup` da igual: para
+// probarla hay que estar dentro del wifi. Publicado es otra cosa — el dominio
+// lo tiene cualquiera, y `POST /api/buidar` con la clave por defecto borra el
+// mur entero a media fiesta. Mejor no arrancar que arrancar así.
+if (PUBLICAT && CLAVE_DJ === 'arjup') {
+  console.error('\n  x La festa està publicada però CLAVE_DJ és encara la de per defecte.')
+  console.error('    Publicat, això és un botó de «buidar el mur» obert a internet.')
+  console.error('    Posa CLAVE_DJ a alguna cosa llarga i torna a desplegar.\n')
+  process.exit(1)
 }
 
 // --- SSE ---------------------------------------------------------------
@@ -48,7 +84,9 @@ const clientes = new Set()
 // El mur y los móviles comparten stream: el número de conectados es
 // básicamente cuánta gente tiene la web abierta ahora mismo.
 function estadoPublico() {
-  return { ...app.publico(), connectats: clientes.size, adreca: DIRECCION }
+  // `adreca` es lo que se pinta en la pared (sin esquema, se lee mejor en
+  // grande); `enllac` es lo que se abre y lo que hay que copiar.
+  return { ...app.publico(), connectats: clientes.size, adreca: DIRECCION, enllac: ENLLAC }
 }
 
 // Agrupar los avisos es lo que hace que esto aguante una fiesta. Sin ello,
@@ -263,7 +301,7 @@ async function gestionar(req, res) {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
       })
-      return res.end(JSON.stringify({ adreca: DIRECCION }))
+      return res.end(JSON.stringify({ adreca: DIRECCION, enllac: ENLLAC }))
     }
 
     // El QR de la dirección de arriba: sale en el mur y en «3 - PER A LA
@@ -422,7 +460,11 @@ async function gestionar(req, res) {
 // Tres horas de mur no se pueden ir porque alguien cierre la ventana negra o
 // el portátil se reinicie. Se guarda el texto en un fichero al lado y se
 // recupera al arrancar. Las fotos no: abultan y sin ellas se ve igual de bien.
-const FICHERO = path.join(__dirname, 'estat.json')
+// Al lado del código cuando es el portátil de casa. Publicado, el disco del
+// proveedor se borra en cada despliegue y en cada reinicio, así que si hay un
+// disco persistente montado se le pasa la ruta por `ESTAT` y el mur sobrevive.
+// Sin disco esto sigue arrancando: se empieza de cero, como la primera vez.
+const FICHERO = process.env.ESTAT || path.join(__dirname, 'estat.json')
 let porGuardar = false
 
 function guardar() {
@@ -457,9 +499,9 @@ process.on('uncaughtException', (e) => console.error('Excepción no cazada, segu
 process.on('unhandledRejection', (e) => console.error('Promesa rechazada sin cazar, seguimos vivos:', e))
 
 servidor.listen(PUERTO, () => {
-  console.log(`arjupponmela`)
+  console.log(`arjupponmela${PUBLICAT ? '  (publicat)' : '  (local)'}`)
   console.log(`  en este portátil : http://localhost:${PUERTO}`)
-  console.log(`  para los móviles : http://${DIRECCION}      <-- este es el que se pasa a la peña`)
+  console.log(`  para los móviles : ${ENLLAC}      <-- este es el que se pasa a la peña`)
   console.log(`  el mur           : http://localhost:${PUERTO}/mur`)
   console.log(`  clave para borrar: ${CLAVE_DJ}`)
   if (CLAVE_DJ === 'arjup') console.log('  ⚠  cámbiala: CLAVE_DJ=loquesea npm start')

@@ -60,21 +60,43 @@ npm start
 
 ## El enlace que se pasa a la peña
 
-`localhost` **solo funciona en tu portátil**. Si pasas ese enlace al grupo, en
-los móviles no abrirá nada. El bueno es la IP de tu ordenador en el wifi del
-local, algo como `http://192.168.1.66:3000` — te la dice `3 -
-SOCIS.html`, la ventana negra al arrancar, y también sale en grande abajo del
-mur para quien prefiera teclearla.
+Hay **dos modos**, y lo que decide cuál es si hay un nombre de host publicado.
 
-Dos avisos que importan:
+### Publicado (el de la fiesta)
+
+El enlace es `https://arjupponmela.onrender.com` y lo abre cualquiera: wifi del
+local, datos móviles, desde casa. Es el modo que hay que usar en la fiesta, y la
+razón es simple: **los móviles de la peña no van a estar en el mismo wifi que el
+portátil**, y una IP `192.168.x.x` no existe fuera de esa red. Se escanea el QR,
+el navegador se queda cargando para siempre, y no hay manera de arreglarlo desde
+el portátil.
+
+No hay que configurar la dirección: Render publica el nombre de host en
+`RENDER_EXTERNAL_HOSTNAME` y el servidor lo coge de ahí. Si algún día compras un
+dominio propio, `DIRECCION` manda sobre eso.
+
+Ver [Desplegar](#desplegar) para cómo se monta.
+
+### Local (para probar en casa)
+
+Sin `DIRECCION`. El servidor coge la IP del portátil en su wifi y el enlace es
+algo como `http://192.168.1.66:3000` — te la dice `3 - SOCIS.html`, la ventana
+negra al arrancar, y también sale en grande abajo del mur.
+
+Tres cosas que hay que saber de este modo:
 
 - Los móviles tienen que estar en **el mismo wifi** que el ordenador. Con datos
-  móviles no entran.
-- Si el ordenador cambia de red, la dirección cambia. El mur se actualiza solo,
-  pero el enlace que ya hayas pasado por WhatsApp deja de valer.
+  móviles no entran. No hay vuelta de hoja.
+- Windows preguntará si permite conexiones a Node **la primera vez en cada red
+  nueva**. Marca **las dos casillas** (privadas y públicas): si no, los móviles
+  no entran aunque estén en el wifi correcto. El wifi de un local suele quedar
+  catalogado como «pública», no como «privada».
+- Si el ordenador cambia de red, la dirección cambia. El mur se actualiza solo
+  en 30 s, pero el enlace que ya hayas pasado por WhatsApp deja de valer.
 
-Si algún día lo despliegas en un dominio de verdad, pon `DIRECCION=arjupponmela.com`
-como variable de entorno y el mur anunciará eso en vez de la IP.
+Y ojo con los routers de bar: muchos llevan *aislamiento de clientes* activado,
+y entonces los móviles ven internet pero no ven al portátil. Eso tampoco tiene
+arreglo desde aquí.
 
 ## Dos páginas, y nada más
 
@@ -249,10 +271,68 @@ Memoria: unos 190 MB con 300 conectados, y con 700 fotos subidas se queda en
 
 ## Desplegar
 
-Cualquier host que corra Node: Railway, Render, Fly, un VPS. Apunta
-`arjupponmela.com` ahí y pon `CLAVE_DJ` como variable de entorno (`PORT` es
-opcional), más `DIRECCION` con tu dominio. Los arrancadores y los dos `.html` son
-solo para levantarlo en tu portátil.
+No hay dependencias, así que sirve cualquier host que corra Node: Render,
+Railway, Fly, un VPS. Hay un `render.yaml` listo porque Render da un enlace
+`https` gratis sin comprar dominio.
+
+### GitHub Pages no vale
+
+Conviene decirlo porque es la trampa obvia: **Pages solo sirve ficheros, no
+ejecuta Node.** `jmateog13-creator.github.io/arjupponmela` cargaría la página y
+nada más — `POST /api/peticion` daría 404, `/stream` no existiría, y `/qr.svg`
+tampoco, que lo dibuja el servidor. El mur estaría muerto. GitHub guarda el
+código; hace falta otro sitio que lo corra.
+
+### Los pasos
+
+1. **Sube el repositorio a GitHub** — ya está en
+   `github.com/jmateog13-creator/arjupponmela` (privado vale).
+2. **En Render**: *New → Blueprint*, elige el repo. Lee el `render.yaml` y crea
+   el servicio y las variables solo.
+3. **Copia la `CLAVE_DJ`** que Render ha generado: panel del servicio →
+   *Environment*. Es la del botón de vaciar el mur; no está en el repositorio.
+4. **Comprueba** que `https://arjupponmela.onrender.com` abre, y que el QR de
+   abajo del mur lleva ahí.
+
+La dirección no hay que ponerla en ningún sitio: Render publica el nombre de
+host en `RENDER_EXTERNAL_HOSTNAME` y el servidor lo lee. Si el nombre
+`arjupponmela` estuviera pillado, Render te dará otro y el QR se adaptará solo.
+
+Si algún día quieres dominio propio: cómpralo (~12 €/año), añádelo en *Settings
+→ Custom Domains*, copia los DNS en tu registrador, y pon una variable
+`DIRECCION` con el dominio — manda sobre lo que diga Render.
+
+### Variables
+
+| | Para qué |
+|---|---|
+| `DIRECCION` | Solo si tienes dominio propio, sin esquema: `arjupponmela.com`. Manda sobre `RENDER_EXTERNAL_HOSTNAME`. |
+| `CLAVE_DJ` | La clave de borrar y vaciar. **Obligatoria**: publicado, el servidor se niega a arrancar si sigue siendo la de por defecto. |
+| `ESTAT` | Ruta del fichero de estado. Solo si montas disco persistente. |
+| `ESQUEMA` | `http`/`https`. Solo si necesitas forzarlo; normalmente se deduce. |
+| `PORT` | Lo pone el proveedor. No la toques. |
+
+### Lo que hay que saber del plan gratis
+
+- **Una sola instancia**, y esto no es negociable en ningún plan. Las fotos,
+  quién está conectado al stream y quién ya ha reaccionado viven en memoria del
+  proceso. Con dos instancias cada móvil vería media fiesta según dónde le
+  mandara el balanceador. El `render.yaml` fija `numInstances: 1`.
+- **Se duerme** a los 15 minutos sin visitas y tarda ~50 s en despertar. A media
+  fiesta no pasa, hay tráfico constante, pero el primero que escanee el QR se
+  come esos 50 segundos mirando una pantalla en blanco — y ese primero es el que
+  decide si esto se usa. Truco barato: abre el enlace tú cinco minutos antes.
+- **No hay disco**, así que cada despliegue y cada reinicio se lleva el mur
+  entero por delante. Durante la fiesta no debería reiniciarse.
+
+Los dos últimos se quitan con el plan starter (7 $/mes, se cancela al día
+siguiente). El `render.yaml` lleva al final el bloque exacto que hay que añadir.
+
+### Qué pasa con los arrancadores
+
+`1 - ARRANCAR (…)` y el modo local siguen funcionando igual, para probar en casa.
+`3 - SOCIS.html` pregunta primero al servidor publicado y, si no contesta, al
+portátil, así que vale para los dos casos sin tocar nada.
 
 ## Aguante: qué pasa con 100 personas a la vez
 

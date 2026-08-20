@@ -43,11 +43,15 @@
   <div id="carregant"><p class="nota">Preguntant-li l'adreça al servidor…</p></div>
 
   <div class="caixa error" id="error" hidden>
-    <h2>El servidor no està arrancat</h2>
+    <h2>No trobe la festa enlloc</h2>
+    <p style="margin:0 0 10px">
+      Ni en <b>arjupponmela.onrender.com</b> ni en este ordinador.
+    </p>
     <p style="margin:0">
-      Fes doble clic en <b>1 - ARRANCAR (MAC).command</b> —o en
-      <b>1 - ARRANCAR (WINDOWS).bat</b> si estàs en Windows—, espera que isca la
-      finestra negra, i recarrega esta pàgina.
+      Si la festa va desplegada, mira que el servei estiga amunt en Render.
+      Si la vols ací en local, fes doble clic en <b>1 - ARRANCAR (MAC).command</b>
+      —o en <b>1 - ARRANCAR (WINDOWS).bat</b> si estàs en Windows—, espera que
+      isca la finestra negra, i recarrega esta pàgina.
     </p>
     <button type="button" onclick="location.reload()">Tornar a provar</button>
   </div>
@@ -63,35 +67,56 @@
       <p class="peu-qr">…o que apunten la càmera ací mateix.</p>
     </div>
 
-    <p class="nota">
-      <b>Compte:</b> això només funciona si el mòbil està en <b>el mateix wifi</b>
-      que este ordinador. Si algú entra amb dades mòbils, no obrirà res.
+    <p class="nota" id="notaPublicat" hidden>
+      Este enllaç obri des de qualsevol lloc: wifi del local, dades mòbils, des de
+      casa. No cal que ningú es connecte a res.
+    </p>
+    <p class="nota" id="notaLocal" hidden>
+      <b>Compte:</b> estàs en <b>mode local</b>, i això només funciona si el mòbil
+      està en <b>el mateix wifi</b> que este ordinador. Si algú entra amb dades
+      mòbils, no obrirà res.
     </p>
     <p class="nota">
       L'adreça també ix a baix del mur, en gros, per si algú prefereix teclejar-la.
-    </p>
-    <p class="nota">
-      Si l'ordinador canvia de wifi, l'adreça canvia: torna a obrir este fitxer.
     </p>
   </div>
 
 <script>
   const $ = (id) => document.getElementById(id)
 
-  // Únic lloc on viu el port. Si el canvies a l'arrancador, canvia'l ací.
-  const PORT = 3000
-  const SERVIDOR = 'http://localhost:' + PORT
+  // La festa pot estar en dos llocs i este fitxer no sap en quin: desplegada en
+  // Render, o en este mateix portàtil si l'estàs provant en casa. Es pregunta
+  // en este ordre i es para en el primer que conteste.
+  // Si algun dia hi ha domini propi, posa'l el primer de la llista.
+  const CANDIDATS = ['https://arjupponmela.onrender.com', 'http://localhost:3000']
 
-  // El QR el dibuixa el servidor amb l'adreça d'esta nit; si no està amunt,
-  // l'`onerror` del <img> el lleva i no queda cap requadre buit.
-  $('qr').src = SERVIDOR + '/qr.svg'
+  const preguntar = (servidor) =>
+    fetch(servidor + '/api/adreca')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('resposta ' + r.status))))
+      .then((d) => ({ servidor, ...d }))
 
-  fetch(SERVIDOR + '/api/adreca')
-    .then((r) => r.json())
-    .then(({ adreca }) => {
-      const url = 'http://' + adreca + '/'
+  // En ordre i un darrere l'altre, no `Promise.any`: `any` es queda amb el
+  // primer que CONTESTA, no amb el primer de la llista. Amb el domini amunt i
+  // el portàtil arrancat alhora —que és el cas quan estàs provant— guanyava el
+  // portàtil per ser més ràpid, i este fitxer et donava l'enllaç local per a
+  // passar-lo pel grup. Eixe enllaç no l'obri ningú des de fora.
+  const primerQueConteste = ([cap, ...resta]) =>
+    cap === undefined
+      ? Promise.reject(new Error('cap servidor viu'))
+      : preguntar(cap).catch(() => primerQueConteste(resta))
+
+  primerQueConteste(CANDIDATS)
+    .then(({ servidor, enllac, adreca }) => {
+      // `enllac` el mana el servidor amb el seu esquema. El `|| ` és per si
+      // algun dia hi ha una versió vella amunt que encara no l'envia.
+      const url = enllac || 'http://' + adreca + '/'
+
+      // El QR el dibuixa el servidor amb l'adreça d'esta nit; si no està amunt,
+      // l'`onerror` del <img> el lleva i no queda cap requadre buit.
+      $('qr').src = servidor + '/qr.svg'
       $('enllac').textContent = url
       $('obrir').href = url
+      $(url.startsWith('https://') ? 'notaPublicat' : 'notaLocal').hidden = false
       $('carregant').hidden = true
       $('llest').hidden = false
 
