@@ -149,13 +149,75 @@ const TIPOS = {
   '.ico': 'image/x-icon',
 }
 
-function servirEstatico(res, nombre) {
+// Cuánto se puede quedar cada cosa en el móvil. Los patos y el logo no cambian
+// en toda la noche: que se pidan una vez y no se vuelvan a pedir nunca. Sin
+// esta cabecera el móvil se rebajaba los 275 KB de imágenes en CADA visita, y
+// cien personas escaneando el QR a la vez son 30 MB de golpe en el wifi del
+// local justo en el peor momento, el principio de la fiesta.
+// El HTML no: ese se revalida siempre, por si toco algo a última hora.
+const CACHE = {
+  '.png': 'public, max-age=604800, immutable',
+  '.svg': 'public, max-age=604800, immutable',
+  '.ico': 'public, max-age=604800, immutable',
+  '.css': 'public, max-age=604800, immutable',
+  '.js': 'public, max-age=604800, immutable',
+  '.html': 'no-cache',
+}
+
+// Comprimir un PNG no sirve de nada (ya viene comprimido) y gastaría CPU. El
+// texto sí: el index son 22 KB que se quedan en ~5.
+const COMPRIMIBLE = new Set(['.html', '.css', '.js', '.svg'])
+
+// Los ficheros de `public/` no cambian mientras dura la fiesta, así que se leen
+// del disco una vez y se guardan ya comprimidos. Cada carga de un móvil eran
+// siete lecturas de disco más siete gzip; ahora es memoria y ya está.
+const estaticos = new Map()
+
+function servirEstatico(req, res, nombre) {
   const destino = path.join(PUBLICO, nombre)
   if (!destino.startsWith(PUBLICO)) return json(res, 403, { error: 'no' })
+
+  const enviar = (guardado) => {
+    const acepta = /\bgzip\b/.test(req.headers['accept-encoding'] || '')
+    const comprimido = acepta && guardado.gzip
+    const cuerpo = comprimido ? guardado.gzip : guardado.datos
+    const cabeceras = {
+      'Content-Type': guardado.tipo,
+      'Cache-Control': guardado.cache,
+      'Content-Length': cuerpo.length,
+    }
+    if (comprimido) {
+      cabeceras['Content-Encoding'] = 'gzip'
+      // Sin esto, un proxy por el medio podría servirle los bytes comprimidos
+      // a un navegador que no había pedido gzip.
+      cabeceras.Vary = 'Accept-Encoding'
+    }
+    res.writeHead(200, cabeceras)
+    res.end(cuerpo)
+  }
+
+  const guardado = estaticos.get(destino)
+  if (guardado) return enviar(guardado)
+
   fs.readFile(destino, (err, datos) => {
     if (err) return json(res, 404, { error: 'no encontrado' })
-    res.writeHead(200, { 'Content-Type': TIPOS[path.extname(destino)] || 'application/octet-stream' })
-    res.end(datos)
+    const ext = path.extname(destino)
+    const nuevo = {
+      datos,
+      tipo: TIPOS[ext] || 'application/octet-stream',
+      cache: CACHE[ext] || 'no-cache',
+      gzip: null,
+    }
+    if (!COMPRIMIBLE.has(ext)) {
+      estaticos.set(destino, nuevo)
+      return enviar(nuevo)
+    }
+    zlib.gzip(datos, (e, apretado) => {
+      // Si el gzip falla, se manda el original: más vale lento que roto.
+      if (!e && apretado.length < datos.length) nuevo.gzip = apretado
+      estaticos.set(destino, nuevo)
+      enviar(nuevo)
+    })
   })
 }
 
@@ -190,10 +252,10 @@ async function gestionar(req, res) {
 
   if (req.method === 'GET') {
     // Dos páginas y punto: la de la gente y el mur que se proyecta.
-    if (ruta === '/') return servirEstatico(res, 'index.html')
-    if (ruta === '/mur' || ruta === '/pantalla') return servirEstatico(res, 'mur.html')
+    if (ruta === '/') return servirEstatico(req, res, 'index.html')
+    if (ruta === '/mur' || ruta === '/pantalla') return servirEstatico(req, res, 'mur.html')
 
-    // Lo consulta «3 - PER A LA PENYA.html», que se abre como file:// y por eso
+    // Lo consulta «3 - SOCIS.html», que se abre como file:// y por eso
     // necesita permiso de origen cruzado. Solo dice la IP local, que cualquiera
     // en el mismo wifi ya puede ver.
     if (ruta === '/api/adreca') {
@@ -280,7 +342,7 @@ async function gestionar(req, res) {
       return res.end(p.foto.datos)
     }
 
-    return servirEstatico(res, ruta.replace(/^\//, ''))
+    return servirEstatico(req, res, ruta.replace(/^\//, ''))
   }
 
   if (req.method === 'POST') {
@@ -332,6 +394,21 @@ async function gestionar(req, res) {
       return json(res, 200, { ok: true })
     }
 
+    // Vaciar el mur entero. El botón nuclear de verdad: hasta que existió esto,
+    // la única forma documentada de limpiar era «reinicia el servidor», y desde
+    // que hay `estat.json` reiniciar ya no borra nada — recupera. A media fiesta
+    // eso dejaba al DJ sin ninguna salida.
+    if (ruta === '/api/buidar') {
+      if (cuerpo.clave !== CLAVE_DJ) return json(res, 401, { error: 'clau' })
+      const cuantas = app.buidar()
+      emitir()
+      // A disco ya, no dentro de cinco segundos: si el portátil se apaga justo
+      // ahora, el mur tiene que seguir vacío al volver, no resucitar entero.
+      guardar()
+      console.log(`  · el DJ ha buidat el mur (${cuantas} cançons)`)
+      return json(res, 200, { ok: true, esborrades: cuantas })
+    }
+
     if (ruta === '/api/dj/comprovar') {
       if (cuerpo.clave !== CLAVE_DJ) return json(res, 401, { error: 'clau' })
       return json(res, 200, { ok: true })
@@ -380,7 +457,7 @@ process.on('uncaughtException', (e) => console.error('Excepción no cazada, segu
 process.on('unhandledRejection', (e) => console.error('Promesa rechazada sin cazar, seguimos vivos:', e))
 
 servidor.listen(PUERTO, () => {
-  console.log(`arjuponmela`)
+  console.log(`arjupponmela`)
   console.log(`  en este portátil : http://localhost:${PUERTO}`)
   console.log(`  para los móviles : http://${DIRECCION}      <-- este es el que se pasa a la peña`)
   console.log(`  el mur           : http://localhost:${PUERTO}/mur`)

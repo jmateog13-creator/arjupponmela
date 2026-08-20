@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/logo.png">
-<title>arjuponmela · el mur</title>
+<title>arjupponmela · el mur</title>
 <style>
   :root {
     --rojo: #e01020;
@@ -66,8 +66,11 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1.6vh; padding: 1.5vh 4vw;
   }
+  /* 46vh y no 52: el QR de abajo pasó a 24vh para que se pueda escanear desde
+     el fondo de la sala, y el hueco de la diapositiva encogió. Con 52 la foto
+     se salía por arriba en las que llevan foto, frase y nombre a la vez. */
   .diapositiva img.foto {
-    max-height: 52vh; max-width: min(70vw, 92vh); min-height: 0;
+    max-height: 46vh; max-width: min(70vw, 92vh); min-height: 0;
     border-radius: 1.6vh; object-fit: contain; background: #0d0d0d;
     box-shadow: 0 2vh 6vh #00000090;
   }
@@ -123,19 +126,30 @@
   @keyframes botar { 50% { transform: translate(-50%, 1.2vh); } }
 
   footer {
-    padding: 1.4vh 2.5vw 2vh; display: flex; align-items: center; justify-content: space-between; gap: 2vw;
+    padding: 1.2vh 2.5vw 1.6vh; display: flex; align-items: center; justify-content: space-between; gap: 2vw;
     border-top: 2px solid var(--rojo);
   }
   .llamada { font-size: 1.8vh; color: var(--gris); font-weight: 600; }
   .url { font-size: 4.2vh; font-weight: 900; letter-spacing: -.02em; line-height: 1; color: #fff; }
   .url em { font-style: normal; color: var(--rojo-claro); }
-  #qr { height: 16vh; width: 16vh; border-radius: 1vh; background: #fff; padding: .8vh; display: none; }
+  .peu-qr {
+    margin: .5vh 0 0; font-size: 1.4vh; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--gris); font-weight: 800; text-align: center;
+  }
+  /* Esto se proyecta y se escanea desde el fondo de la sala. A 16vh el QR
+     salía en pantalla pero no había manera de pillarlo con la cámara a diez
+     metros: para eso vale más no ponerlo. La regla que funciona es que el lado
+     del QR pase del 20% de la altura proyectada. */
+  #qr {
+    height: 24vh; width: 24vh; border-radius: 1vh;
+    background: #fff; padding: 1vh; display: none;
+  }
 </style>
 </head>
 <body>
   <header>
     <img class="logo" src="/logo.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
-    <div class="marca">ARJUPONMELA<em>.</em><small>L'ARJUP · BENICARLÓ</small></div>
+    <div class="marca">ARJUPPONMELA<em>.</em><small>L'ARJUP · BENICARLÓ</small></div>
     <div class="buit-header"></div>
     <div class="comptador"><b id="posicio">–</b><span>DE <span id="total">0</span></span></div>
     <div class="comptador gent"><b id="connectats">0</b><span>MÒBILS</span></div>
@@ -151,9 +165,14 @@
   <footer>
     <div>
       <div class="llamada">Demana la teua cançó a</div>
-      <div class="url" id="adreca">arjuponmela<em>.com</em></div>
+      <div class="url" id="adreca">arjupponmela<em>.com</em></div>
     </div>
-    <img id="qr" src="/qr.svg" alt="" onload="this.style.display='block'" onerror="this.remove()">
+    <div>
+      <img id="qr" src="/qr.svg" alt=""
+       onload="this.style.display='block'; document.getElementById('peuQr').hidden = false"
+       onerror="this.remove(); document.getElementById('peuQr').remove()">
+      <p class="peu-qr" id="peuQr" hidden>Apunta la càmera</p>
+    </div>
   </footer>
 
 <script>
@@ -176,7 +195,11 @@
     if (p.foto) {
       const img = document.createElement('img')
       img.className = 'foto'
-      img.src = '/foto/' + p.id
+      // El `?v=` porta el `ts`, i no és decoratiu: la foto es cacheja un dia
+      // sencer com a `immutable`, i si el servidor arranca de zero els ids
+      // tornen a l'1. Sense el `ts`, el projector trauria de la seua caché la
+      // foto vella de l'id 1 apegada a una cançó nova.
+      img.src = '/foto/' + p.id + '?v=' + p.ts
       img.alt = ''
       img.onerror = () => { img.remove(); div.classList.add('sense-foto') }
       div.append(img)

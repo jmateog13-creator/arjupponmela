@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Obrint el mur…</title>
-<!-- Redirecció sense JavaScript: si el servidor està amunt, açò ja n'hi ha prou. -->
+<!-- Redirecció sense JavaScript: si el servidor està amunt, açò ja n'hi ha prou.
+     El 3000 va escrit a mà perquè un <meta> no sap de variables; si canvies el
+     port, canvia'l també en el `PORT` de baix. -->
 <meta http-equiv="refresh" content="2; url=http://localhost:3000/mur">
 <style>
   :root { --rojo: #e01020; --rojo-claro: #ff2b38; --gris: #9a9a9a; }
@@ -29,12 +31,23 @@
   <div>
     <h1>EL MUR<em>.</em></h1>
     <p>Obrint-lo…</p>
-    <a href="http://localhost:3000/mur">Obrir ara</a>
+    <a href="http://localhost:3000/mur" id="anar">Obrir ara</a>
     <p class="avis">
       Si ix un error de connexió, és que encara no has arrancat el servidor:<br>
-      doble clic en <b>1 - ARRANCAR.command</b> i torna ací.
+      doble clic en <b>1 - ARRANCAR (MAC).command</b> —o en
+      <b>1 - ARRANCAR (WINDOWS).bat</b> si estàs en Windows— i torna ací.
     </p>
     <p class="avis">Ja dins, doble clic damunt del mur per a pantalla completa.</p>
   </div>
+
+<script>
+  // Únic lloc on viu el port. Si el canvies a l'arrancador, canvia'l ací (i en
+  // el <meta refresh> de dalt, que és el pla B quan no hi ha JavaScript).
+  const PORT = 3000
+
+  const desti = 'http://localhost:' + PORT + '/mur'
+  document.getElementById('anar').href = desti
+  location.replace(desti)
+</script>
 </body>
 </html>

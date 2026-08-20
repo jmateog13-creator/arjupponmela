@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/logo.png">
-<title>arjuponmela</title>
+<title>arjupponmela</title>
 <style>
   :root { --rojo: #e01020; --rojo-claro: #ff2b38; --carbon: #121212; --gris: #9a9a9a; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -88,6 +88,13 @@
     color: #ffffff35; font: 12px/1 inherit; letter-spacing: .12em; cursor: pointer;
   }
   .nota { color: var(--gris); font-size: 12px; margin: 10px 0 0; }
+  /* Es projecta res d'això, però el DJ el té a la mà a mitja festa: que es
+     veja que crema i que no s'assemble al botó d'esborrar-ne una. */
+  .buidar {
+    width: 100%; margin: 12px 0 0; padding: 14px; font: 900 14px/1 inherit;
+    letter-spacing: .06em; color: #fff; background: #2a0004;
+    border: 2px solid var(--rojo); border-radius: 12px; cursor: pointer;
+  }
   .avis-fitxer {
     margin: 0 0 20px; padding: 14px 16px; border-radius: 12px;
     background: var(--rojo); color: #fff; font-size: 14px; font-weight: 600;
@@ -112,7 +119,7 @@
   </p>
 
   <img class="logo" src="/logo.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
-  <h1>ARJUPONMELA<em>.</em></h1>
+  <h1>ARJUPPONMELA<em>.</em></h1>
   <p class="sub">Escriu la cançó, penja la foto i mira el mur.</p>
   <p class="gent" id="gent" hidden></p>
 
@@ -157,10 +164,12 @@
     <input type="password" id="clau" autocomplete="off">
     <p class="nota" id="errorClau"></p>
   </div>
-  <p class="nota" id="avisDj" hidden>
-    Mode DJ actiu: tens un botó per a esborrar en cada cançó.
+  <div id="avisDj" hidden>
+    <p class="nota">Mode DJ actiu: tens un botó per a esborrar en cada cançó.</p>
+    <button class="buidar" id="buidarMur" type="button">☢ BUIDAR EL MUR SENCER</button>
+    <p class="nota">Lleva-ho tot i deixa la paret en blanc. No té volta.</p>
     <button class="enllac-dj" id="eixirDj" type="button" style="margin:8px 0 0">· eixir ·</button>
-  </p>
+  </div>
 
 <script>
   const $ = (id) => document.getElementById(id)
@@ -294,12 +303,16 @@
 
   async function esborrar(id) {
     if (!confirm('Esborrar-la del mur? No té volta.')) return
-    const res = await fetch('/api/esborrar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clave: clauDj, id }),
-    })
-    if (res.status === 401) eixirDj()
+    try {
+      const res = await fetch('/api/esborrar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clave: clauDj, id }),
+      })
+      if (res.status === 401) eixirDj()
+    } catch {
+      avisar('Sense connexió', 'mal')
+    }
   }
 
   let ultim = { reaccionsDisponibles: [], peticiones: [], connectats: 0 }
@@ -321,7 +334,10 @@
     if (p.foto) {
       const img = document.createElement('img')
       img.className = 'miniatura'
-      img.src = '/foto/' + p.id
+      // El `?v=` porta el `ts`: la foto es cacheja un dia com a `immutable` i,
+      // si el servidor arranca de zero, els ids tornen a l'1. Sense això es
+      // veuria la foto vella d'un id reaprofitat.
+      img.src = '/foto/' + p.id + '?v=' + p.ts
       img.alt = ''
       img.onerror = () => img.remove()
       dalt.append(img)
@@ -450,6 +466,27 @@
     $('clau').focus()
   }
   $('eixirDj').onclick = eixirDj
+
+  // Doble confirmació a posta: açò es toca a mitja festa, amb pressa i a
+  // fosques, i no té volta arrere. Val més un toc de més que buidar-ho sense
+  // voler davant de tothom.
+  $('buidarMur').onclick = async () => {
+    if (!confirm('Buidar el mur SENCER? Es lleven totes les cançons. No té volta.')) return
+    if (!confirm('De veritat? La paret es queda en blanc davant de tothom.')) return
+    try {
+      const res = await fetch('/api/buidar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clave: clauDj }),
+      })
+      if (res.status === 401) return eixirDj()
+      const datos = await res.json()
+      const n = datos.esborrades
+      avisar('Mur buidat: ' + n + (n === 1 ? ' cançó fora' : ' cançons fora'), 'ok')
+    } catch {
+      avisar('Sense connexió', 'mal')
+    }
+  }
 
   $('clau').addEventListener('change', async () => {
     const res = await fetch('/api/dj/comprovar', {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>L'enllaç per a la penya</title>
+<title>L'enllaç per als socis</title>
 <style>
   :root { --rojo: #e01020; --rojo-claro: #ff2b38; --carbon: #121212; --gris: #9a9a9a; }
   * { box-sizing: border-box; }
@@ -37,7 +37,7 @@
 </style>
 </head>
 <body>
-  <h1>PER A LA PENYA<em>.</em></h1>
+  <h1>PER ALS SOCIS<em>.</em></h1>
   <p class="sub">Este és l'enllaç que has de passar pel grup.</p>
 
   <div id="carregant"><p class="nota">Preguntant-li l'adreça al servidor…</p></div>
@@ -45,8 +45,9 @@
   <div class="caixa error" id="error" hidden>
     <h2>El servidor no està arrancat</h2>
     <p style="margin:0">
-      Fes doble clic en <b>1 - ARRANCAR.command</b>, espera que isca la finestra
-      negra, i recarrega esta pàgina.
+      Fes doble clic en <b>1 - ARRANCAR (MAC).command</b> —o en
+      <b>1 - ARRANCAR (WINDOWS).bat</b> si estàs en Windows—, espera que isca la
+      finestra negra, i recarrega esta pàgina.
     </p>
     <button type="button" onclick="location.reload()">Tornar a provar</button>
   </div>
@@ -58,7 +59,7 @@
       <button type="button" class="principal" id="copiar">📋 Copiar l'enllaç</button>
       <a class="boto" id="obrir" href="#" target="_blank">Obrir-lo ací per a provar-lo</a>
 
-      <img id="qr" src="http://localhost:3000/qr.svg" alt="" onerror="this.remove()">
+      <img id="qr" alt="" onerror="this.remove()">
       <p class="peu-qr">…o que apunten la càmera ací mateix.</p>
     </div>
 
@@ -77,7 +78,15 @@
 <script>
   const $ = (id) => document.getElementById(id)
 
-  fetch('http://localhost:3000/api/adreca')
+  // Únic lloc on viu el port. Si el canvies a l'arrancador, canvia'l ací.
+  const PORT = 3000
+  const SERVIDOR = 'http://localhost:' + PORT
+
+  // El QR el dibuixa el servidor amb l'adreça d'esta nit; si no està amunt,
+  // l'`onerror` del <img> el lleva i no queda cap requadre buit.
+  $('qr').src = SERVIDOR + '/qr.svg'
+
+  fetch(SERVIDOR + '/api/adreca')
     .then((r) => r.json())
     .then(({ adreca }) => {
       const url = 'http://' + adreca + '/'

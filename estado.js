@@ -139,6 +139,20 @@ function esborrar(id) {
   return true
 }
 
+// Vaciar el mur de golpe: el botón de pánico de verdad del DJ. Antes esto era
+// «reinicia el servidor», pero desde que el estado se guarda en `estat.json`
+// reiniciar ya no borra nada: recupera. Sin esto, a media fiesta no hay ninguna
+// forma de limpiar la pared.
+//
+// `siguienteId` NO se reinicia, a posta: si volviera a empezar por 1, el
+// navegador del proyector tiene las fotos cacheadas un día entero y serviría la
+// foto vieja del id 1 pegada a una canción nueva.
+function buidar() {
+  const cuantas = estado.peticiones.length
+  estado.peticiones = []
+  return cuantas
+}
+
 function buscar(id) {
   return estado.peticiones.find((x) => x.id === id)
 }
@@ -219,7 +233,7 @@ function restaurar(datos) {
 }
 
 module.exports = {
-  estado, REACCIONS, añadir, reaccionar, esborrar, buscar, publico, limpiar, bloqueada,
+  estado, REACCIONS, añadir, reaccionar, esborrar, buidar, buscar, publico, limpiar, bloqueada,
   instantania, restaurar,
 }
 
@@ -349,6 +363,23 @@ if (require.main === module) {
   restaurar({ peticiones: [{ id: 7, cancion: 'Primera' }, { id: 7, cancion: 'Repetida' }] })
   assert.strictEqual(estado.peticiones.length, 1, 'id repetido fuera')
   assert.strictEqual(estado.peticiones[0].cancion, 'Primera', 'se queda la primera')
+
+  // --- vaciar el mur (va el último: se lo lleva todo por delante) ---
+  añadir({ cancion: 'Una qualsevol', nombre: '' })
+  const antesDeBuidar = estado.peticiones.length
+  const idPrevio = estado.siguienteId
+  assert.ok(antesDeBuidar > 0, 'hay algo que vaciar')
+  assert.strictEqual(buidar(), antesDeBuidar, 'dice cuántas se ha llevado')
+  assert.strictEqual(publico().peticiones.length, 0, 'el mur queda vacío')
+  assert.strictEqual(instantania().peticiones.length, 0, 'y lo que se guarda en disco, también')
+  assert.strictEqual(buidar(), 0, 'vaciar dos veces no rompe')
+
+  // Si los ids volvieran a empezar por 1, el proyector serviría de su caché la
+  // foto vieja del id 1 pegada a la canción nueva.
+  assert.strictEqual(estado.siguienteId, idPrevio, 'el contador de ids no se reinicia')
+  const trasBuidar = añadir({ cancion: 'La primera després de buidar', nombre: '' })
+  assert.ok(trasBuidar.peticion, 'se puede seguir demanant')
+  assert.ok(trasBuidar.peticion.id >= idPrevio, 'con un id que no pisa ninguno anterior')
 
   console.log('estado.js OK')
 }

@@ -9,7 +9,7 @@ export PORT="${PORT:-3000}"
 cd "$(dirname "$0")" || exit 1
 
 echo ""
-echo "  ARJUPONMELA"
+echo "  ARJUPPONMELA"
 echo "  ==========="
 echo ""
 
@@ -46,19 +46,35 @@ if ! kill -0 "$SERVIDOR" 2>/dev/null; then
   exit 1
 fi
 
-open "http://localhost:$PORT/mur"
-sleep 0.5
-open "http://localhost:$PORT/"
-sleep 0.5
-# També l'enllaç per al grup: porta el QR ja fet amb la IP d'esta nit.
-open "3 - PER A LA PENYA.html"
+# `open` és de macOS. Si algú obri este fitxer en un altre sistema (el Git Bash
+# de Windows, per exemple), no existeix i les tres pestanyes no s'obrin. Abans
+# igualment es cantava «✓ Tot llest, s'han obert tres pestanyes», que és mentira
+# i et deixa esperant una finestra que no arribarà mai.
+if command -v open > /dev/null 2>&1; then
+  open "http://localhost:$PORT/mur"
+  sleep 0.5
+  open "http://localhost:$PORT/"
+  sleep 0.5
+  # També l'enllaç per al grup: porta el QR ja fet amb la IP d'esta nit.
+  open "3 - SOCIS.html"
 
-echo ""
-echo "  ✓ Tot llest. S'han obert tres pestanyes:"
-echo "      · EL MUR      → arrossega-la al projector i fes doble clic per a pantalla completa"
-echo "      · LA GENT     → així és com ho veurà la penya"
-echo "      · PER A LA PENYA → l'enllaç i el QR per a passar pel grup"
-echo ""
+  echo ""
+  echo "  ✓ Tot llest. S'han obert tres pestanyes:"
+  echo "      · PROJECTOR → arrossega-la al projector i fes doble clic per a pantalla completa"
+  echo "      · MÒBIL     → així és com ho veuran els socis al seu mòbil"
+  echo "      · SOCIS     → l'enllaç i el QR per a passar pel grup"
+  echo ""
+else
+  echo ""
+  echo "  ⚠  Este fitxer és per a Mac i ací no hi ha 'open': no s'obrirà cap pestanya."
+  echo "     Si estàs en Windows, tanca açò i fes doble clic en:"
+  echo "         1 - ARRANCAR (WINDOWS).bat"
+  echo ""
+  echo "     El servidor sí que està amunt. Pots obrir-les a mà:"
+  echo "         http://localhost:$PORT/mur"
+  echo "         http://localhost:$PORT/"
+  echo ""
+fi
 echo "  Clau per a esborrar: $CLAVE_DJ"
 echo ""
 echo "  ⚠  NO TANQUES ESTA FINESTRA durant la festa: si la tanques, s'apaga tot."

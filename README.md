@@ -1,4 +1,4 @@
-# arjuponmela
+# arjupponmela
 
 Mur de peticions en directe per a L'Arjup (Benicarló). La gent escriu una cançó
 amb la seua foto al mòbil i ix projectada al mur a l'instant. El hashtag de
@@ -9,20 +9,48 @@ castellano.
 
 Cero dependencias. Solo Node.
 
-## Arrancar: los tres archivos, por orden
+## Antes de nada: instala Node
 
-1. **`1 - ARRANCAR.command`** — doble clic. Levanta el servidor y abre solo
-   las tres pestañas: el mur, la vista de la gente y la del enlace con el QR.
-   **No cierres la ventana negra** durante la fiesta: si la cierras, se apaga
-   todo. La clave para borrar está en la línea `export CLAVE_DJ=…`, arriba.
-2. **`2 - EL MUR.html`** — doble clic en el ordenador del proyector. Lleva al
-   mur; una vez dentro, doble clic para pantalla completa.
-3. **`3 - PER A LA PENYA.html`** — doble clic. Te enseña el enlace que hay que
-   pasar por el grupo, con un botón para copiarlo.
+Una vez, desde [nodejs.org](https://nodejs.org) — el botón LTS. Sin esto no
+arranca nada, y los arrancadores te lo dirán en vez de fallar en silencio.
 
-El primero tiene que ser un `.command` y no un `.html`: **el navegador no puede
-arrancar un servidor**, ninguna página web puede ejecutar programas en tu
-ordenador. Los otros dos sí son `.html` normales.
+## Arrancar: los archivos, por orden
+
+**Paso 1 — según tu ordenador. Solo uno de los dos:**
+
+- **`1 - ARRANCAR (MAC).command`** — doble clic. La primera vez macOS lo
+  bloquea por venir de internet: **clic derecho → Abrir → Abrir**, y ya está
+  para siempre.
+- **`1 - ARRANCAR (WINDOWS).bat`** — doble clic.
+
+Los dos hacen lo mismo: levantan el servidor y abren solas las tres pestañas
+(el mur, la vista de la gente y la del enlace con el QR). **No cierres la
+ventana negra** durante la fiesta: si la cierras, se apaga todo. La clave para
+borrar está arriba del archivo, en la línea `CLAVE_DJ=…`.
+
+**Paso 2 — `2 - PROJECTOR.html`** — doble clic en el ordenador del proyector.
+Lleva al mur; una vez dentro, doble clic para pantalla completa.
+
+**Paso 3 — `3 - SOCIS.html`** — doble clic. Te enseña el enlace que
+hay que pasar por el grupo, con un botón para copiarlo y el QR.
+
+El paso 1 tiene que ser un `.command` o un `.bat`, y no un `.html`: **el
+navegador no puede arrancar un servidor**, ninguna página web puede ejecutar
+programas en tu ordenador. Los pasos 2 y 3 sí son `.html` normales.
+
+### Las dos cosas que hay que hacer una vez
+
+1. **Deja pasar a Node por el cortafuegos.** La primera vez que arranques,
+   Windows o macOS preguntará. Di que **sí, en redes privadas**. Si dices que
+   no, los móviles no entrarán y no verás ningún error que lo explique: la
+   página simplemente no cargará.
+2. **Que el ordenador no se duerma.** En Mac lo resuelve `caffeinate`, que ya
+   va dentro del arrancador. **En Windows no hay equivalente**: ponlo a mano en
+   *Configuración → Sistema → Inicio y suspensión → No suspender nunca*. Si el
+   portátil se duerme a media fiesta, se acabó la fiesta.
+
+Y prueba la dirección **desde tu propio móvil**, en el wifi del local, antes de
+pasarla al grupo. Que cargue es la prueba de que el cortafuegos está bien.
 
 A mano, si lo prefieres:
 
@@ -34,8 +62,8 @@ npm start
 
 `localhost` **solo funciona en tu portátil**. Si pasas ese enlace al grupo, en
 los móviles no abrirá nada. El bueno es la IP de tu ordenador en el wifi del
-local, algo como `http://192.168.1.66:3000` — te la dice `3 - PER A LA
-PENYA.html`, la ventana negra al arrancar, y también sale en grande abajo del
+local, algo como `http://192.168.1.66:3000` — te la dice `3 -
+SOCIS.html`, la ventana negra al arrancar, y también sale en grande abajo del
 mur para quien prefiera teclearla.
 
 Dos avisos que importan:
@@ -45,7 +73,7 @@ Dos avisos que importan:
 - Si el ordenador cambia de red, la dirección cambia. El mur se actualiza solo,
   pero el enlace que ya hayas pasado por WhatsApp deja de valer.
 
-Si algún día lo despliegas en un dominio de verdad, pon `DIRECCION=arjuponmela.com`
+Si algún día lo despliegas en un dominio de verdad, pon `DIRECCION=arjupponmela.com`
 como variable de entorno y el mur anunciará eso en vez de la IP.
 
 ## Dos páginas, y nada más
@@ -61,9 +89,7 @@ como todos y pincha lo que le dé la gana.
 
 ## El mur
 
-Arriba, la franja grande va en **carrusel**: rota cada 6 segundos por las
-peticiones, canción y quién la pide. Cuando entra una nueva se salta el turno y
-sale al momento marcada «ACABA D'ARRIBAR». Al lado, el contador de móviles
+Arriba, el logo, en qué diapositiva vas de cuántas, y el contador de móviles
 conectados.
 
 **Una petición por pantalla**, a lo grande y centrada: foto, canción, la frase
@@ -136,8 +162,8 @@ canción.
 El DJ puede borrar. En la página de la gente, abajo del todo, hay un enlace
 discreto («· sóc el DJ ·»): metes la clave y cada canción gana un botón
 **«✕ Esborrar del mur»**. Borra la petición y su foto de memoria, así deja de
-servirse también para quien tuviera la URL. Es lo único con clave en toda la
-aplicación.
+servirse también para quien tuviera la URL. Eso y vaciar el mur entero son las
+dos únicas cosas con clave en toda la aplicación.
 
 Además:
 
@@ -145,11 +171,16 @@ Además:
    catalán. **Amplíala con lo que se diga en Benicarló antes de la fiesta.** Escribe las entradas sin acentos (`mongolic`, no
    `mongòlic`): el filtro normaliza antes de comparar. No pilla `p·u·t·a` ni
    leetspeak.
-2. **Botón nuclear**: reiniciar el servidor. Borra todo y la fiesta empieza de
-   cero.
+2. **Botón nuclear**: en modo DJ, **`☢ BUIDAR EL MUR SENCER`**. Se lleva todas
+   las canciones de golpe y deja la pared en blanco. Pide confirmación dos
+   veces a propósito: esto se toca con prisa y a oscuras, y no tiene vuelta.
 
-La clave por defecto es `arjup`; `ARRANCAR.command` la pone en `arjup2026`.
-Cámbiala antes de la fiesta editando ese archivo.
+   Ojo: **reiniciar el servidor ya no vacía nada**. Desde que existe
+   `estat.json`, arrancar de nuevo *recupera* el mur entero. Por eso hace falta
+   este botón — si no, a media fiesta te quedas sin salida.
+
+La clave por defecto es `arjup`; los dos arrancadores la ponen en `arjup2026`.
+**Cámbiala antes de la fiesta**, que la de ejemplo está publicada aquí.
 
 ## Fotos
 
@@ -164,20 +195,23 @@ del archivo, no lo que el navegador diga, para que nadie cuele un SVG con
 scripts en el proyector. Tope 600 KB por foto, 60 fotos con imagen en memoria:
 las más viejas sueltan la imagen y conservan el texto.
 
-Los bytes se piden a `/foto/:id` aparte del JSON, así el mur cachea cada imagen
-en vez de recibirla en cada actualización.
+Los bytes se piden a `/foto/:id?v=<ts>` aparte del JSON, así el mur cachea cada
+imagen en vez de recibirla en cada actualización. El `?v=` lleva el `ts` y no es
+decorativo: la caché es de un día y `immutable`, y si el servidor arranca de
+cero los ids vuelven a empezar por 1 — sin el `ts`, el proyector sacaría de su
+caché la foto vieja del id 1 pegada a una canción nueva.
 
 ## Logo y QR
 
 - `public/logo.png` — ya está el de L'Arjup. Sale en las dos páginas y como
   favicon.
 - El QR lo genera el propio servidor en `/qr.svg`, con la dirección de esa
-  noche. Sale en la esquina del mur y en «3 - PER A LA PENYA». No hay que
+  noche. Sale en la esquina del mur y en «3 - SOCIS». No hay que
   prepararlo ni regenerarlo: si el portátil cambia de wifi y la IP cambia,
   basta con reiniciar y el QR ya apunta al sitio nuevo.
 
   Lo dibuja `qr.js`, sin dependencias (corrección M, versiones 1 a 6, hasta
-  108 caracteres). `node qr.js` comprueba Reed-Solomon, las cadenas de
+  106 caracteres). `node qr.js` comprueba Reed-Solomon, las cadenas de
   formato y una huella de una matriz ya validada con un lector real.
 
 ## Aguantar la noche
@@ -205,7 +239,7 @@ Y para que la noche no se caiga:
   al arrancar. Probado con `kill -9`: vuelven las canciones y sus votos. Las
   fotos no se guardan (abultan); las páginas ya saben pintar una canción sin
   foto. Un fichero corrupto u hostil no impide arrancar.
-- **`caffeinate`** — `ARRANCAR.command` impide que el portátil se duerma
+- **`caffeinate`** — `ARRANCAR (MAC).command` impide que el portátil se duerma
   mientras el servidor viva. Si se duerme, se acaba la fiesta.
 - **Si cambia la IP** (el portátil se reengancha al wifi y el router le da otra),
   el servidor lo detecta en 30 s y actualiza la dirección del mur y el QR solos.
@@ -216,8 +250,8 @@ Memoria: unos 190 MB con 300 conectados, y con 700 fotos subidas se queda en
 ## Desplegar
 
 Cualquier host que corra Node: Railway, Render, Fly, un VPS. Apunta
-`arjuponmela.com` ahí y pon `CLAVE_DJ` como variable de entorno (`PORT` es
-opcional), más `DIRECCION` con tu dominio. El `.command` y los dos `.html` son
+`arjupponmela.com` ahí y pon `CLAVE_DJ` como variable de entorno (`PORT` es
+opcional), más `DIRECCION` con tu dominio. Los arrancadores y los dos `.html` son
 solo para levantarlo en tu portátil.
 
 ## Aguante: qué pasa con 100 personas a la vez
@@ -235,7 +269,7 @@ El problema no era el número de peticiones: era que **cada toque de un pato
 mandaba el estado entero a cada móvil conectado**. Dos cambios lo arreglaron:
 
 1. **Avisos agrupados** (`MS_ENTRE_AVISOS` en `server.js`): pase lo que pase
-   salen como mucho 2 mensajes por segundo. Medio segundo de retraso que no
+   sale como mucho 1 mensaje por segundo. Un segundo de retraso que no
    nota nadie.
 2. **Solo viajan las 50 más recientes** (`MAX_ENVIADAS` en `estado.js`): el mur
    enseña 40 y el móvil 30, mandar las 200 de memoria era tirar bytes.
@@ -252,8 +286,11 @@ servicio aparte, no en memoria.
 
 ## Límites conocidos
 
-- Todo vive en memoria, fotos incluidas: si el servidor se reinicia, la fiesta
-  empieza de cero. Es una noche, así que vale.
+- **Las fotos** viven solo en memoria: si el servidor se reinicia, las canciones
+  y sus votos vuelven (`estat.json`), pero sin imagen. Las páginas ya saben
+  pintar una canción sin foto, así que se ve bien igual.
+- Para vaciar el mur de verdad está el botón `☢ BUIDAR EL MUR SENCER` del modo
+  DJ. Reiniciar **no** vale: recupera.
 - El límite de 1 petición cada 15 s va por token de `localStorage`, no por IP
   (en una fiesta todos los móviles salen por el mismo router y limitar por IP
   bloquearía a la sala entera). Se salta borrando datos del navegador — frena
