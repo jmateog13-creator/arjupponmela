@@ -22,7 +22,11 @@ services:
     # connectat al stream i qui ja ha reaccionat viuen en memòria del procés:
     # amb dos instàncies cada mòbil veuria mitja festa, la seua o l'altra,
     # segons on l'haguera enviat el balancejador.
-    numInstances: 1
+    #
+    # Ací no fa falta escriure-ho: `numInstances` NO s'admet en el pla free
+    # —els serveis gratis no escalen— i posar-lo fa fallar la creació sencera
+    # del servei. En free sempre n'hi ha una i prou. Si passes a starter, sí
+    # que cal posar-lo: mira el bloc del final.
 
     envVars:
       # L'adreça NO cal posar-la: Render publica el nom de host que t'ha tocat
@@ -55,12 +59,20 @@ services:
 #     ho fa, es comença de zero.
 #
 # Per a la nit de la festa, el pla starter (7 $/mes, es cancel·la l'endemà) lleva
-# les dos coses. Canvia `plan: free` per `plan: starter` i afig:
+# les dos coses. Canvia `plan: free` per `plan: starter` i afig, amb la mateixa
+# sagnia que la resta de camps del servei:
 #
-#     envVars:
-#       - key: ESTAT
-#         value: /data/estat.json
+#     numInstances: 1
 #     disk:
 #       name: estat
 #       mountPath: /data
 #       sizeGB: 1
+#
+# ...i dins de l'`envVars` que ja hi ha més amunt —no en faces un segon, que
+# seria una clau repetida i el fitxer no valdria— afig:
+#
+#       - key: ESTAT
+#         value: /data/estat.json
+#
+# (`numInstances` només fa falta ací: en starter sí que escala, i dos
+# instàncies partirien la festa en dos.)
