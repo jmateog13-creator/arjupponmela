@@ -498,8 +498,19 @@ for (const senyal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 process.on('uncaughtException', (e) => console.error('Excepción no cazada, seguimos vivos:', e))
 process.on('unhandledRejection', (e) => console.error('Promesa rechazada sin cazar, seguimos vivos:', e))
 
-servidor.listen(PUERTO, () => {
+// Render ho demana per escrit: «Every Render web service must bind to a port on
+// host 0.0.0.0 to serve HTTP requests». Sense host, Node escolta en `::` i
+// l'escàner de ports del proveïdor pot no vore-ho MAI: el servei es queda per
+// sempre en «waking up», el navegador no rep res, i en el panell tot apareix en
+// verd perquè el contenidor sí que està viu. Dos hores de buscar-ho.
+//
+// En local es deixa el de Node, que escolta en les dos famílies alhora i fa que
+// `localhost` òbriga igual per IPv4 que per IPv6.
+const ESCOLTA = PUBLICAT ? { port: PUERTO, host: '0.0.0.0' } : { port: PUERTO }
+
+servidor.listen(ESCOLTA, () => {
   console.log(`arjupponmela${PUBLICAT ? '  (publicat)' : '  (local)'}`)
+  console.log(`  escoltant en    : ${ESCOLTA.host || '::'}:${PUERTO}`)
   console.log(`  en este portátil : http://localhost:${PUERTO}`)
   console.log(`  para los móviles : ${ENLLAC}      <-- este es el que se pasa a la peña`)
   console.log(`  el mur           : http://localhost:${PUERTO}/mur`)
