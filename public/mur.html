@@ -51,55 +51,78 @@
   .gent { border-left: 1px solid #ffffff26; }
   .gent b { color: #fff; }
 
-  /* Una per pantalla. El scroll-snap del navegador ja fa el «puja i baixa»:
-     roda del ratolí, fletxes o dit, sense cap llibreria. */
-  /* Sense `scroll-behavior: smooth` ací: combinat amb el snap obligatori el
-     navegador cancel·la el desplaçament i torna a la primera. La suavitat es
-     demana des del JS, on sí que la respecta. */
   main {
-    overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none;
+    overflow-y: auto; scrollbar-width: none; padding: 1.4vh 2.5vw 2vh;
+    /* Quan entra una cançó nova s'insereix una targeta dalt de tot. Amb l'àncora
+       automàtica, el navegador compensa el desplaçament per a que no es moga el
+       que estaves mirant — i això és exactament el contrari del que volem ací:
+       volem que el mur puge a ensenyar la nova. */
+    overflow-anchor: none;
   }
   main::-webkit-scrollbar { display: none; }
 
-  .diapositiva {
-    height: 100%; scroll-snap-align: center; scroll-snap-stop: always;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1.6vh; padding: 1.5vh 4vw;
-  }
-  /* 46vh y no 52: el QR de abajo pasó a 24vh para que se pueda escanear desde
-     el fondo de la sala, y el hueco de la diapositiva encogió. Con 52 la foto
-     se salía por arriba en las que llevan foto, frase y nombre a la vez. */
-  .diapositiva img.foto {
-    max-height: 46vh; max-width: min(70vw, 92vh); min-height: 0;
-    border-radius: 1.6vh; object-fit: contain; background: #0d0d0d;
-    box-shadow: 0 2vh 6vh #00000090;
-  }
-  /* La que s'està veient entra amb animació. Sense `fill-mode` a posta: si el
-     navegador congela les animacions (finestra en segon pla), l'element es
-     queda al seu estat normal, visible. Amb `both` es quedaria transparent i
-     el projector mostraria una paret en blanc. */
-  .diapositiva.actual > * { animation: entrada .5s cubic-bezier(.2, 1.25, .4, 1); }
-  @keyframes entrada { from { opacity: 0; transform: translateY(3vh) scale(.97); } }
+  /* `columns` i no `grid`: les targetes tenen alçades molt diferents —n'hi ha
+     amb foto vertical i n'hi ha que són dos paraules— i amb columnes s'empaqueten
+     soles sense deixar forats, com un mur de Pinterest. Amb grid caldria calcular
+     quantes files ocupa cadascuna, i les fotos aplegen quan aplegen. */
+  .graella { columns: 3; column-gap: 1.6vw; }
+  /* Les targetes creixen quan n'hi ha poques. A les onze de la nit n'hi haurà
+     dos i han d'omplir la paret; a les tres n'hi haurà quaranta i el que cal és
+     que càpiguen. Amb una mida fixa, o es veu ridícul al principi o no es llig
+     al final. */
+  .graella.poques { columns: 1; }
+  .graella.mitges { columns: 2; }
 
-  .diapositiva .tema {
-    font-size: 5.4vh; font-weight: 900; line-height: 1.05; text-align: center;
-    letter-spacing: -.02em; overflow-wrap: anywhere; max-width: 86vw;
+  .targeta {
+    /* En multicolumna, sense això una targeta es parteix per la meitat entre
+       dos columnes: la foto en una i el nom en l'altra. */
+    break-inside: avoid; margin: 0 0 1.6vw;
+    background: #ffffff0a; border: 1px solid #ffffff1a; border-radius: 1.4vh;
+    padding: 1.4vh; overflow: hidden;
   }
-  .diapositiva.sense-foto .tema { font-size: 8vh; }
-  .diapositiva .frase {
-    font-size: 3.2vh; line-height: 1.25; text-align: center; color: #fff;
-    max-width: 76vw; overflow-wrap: anywhere;
+  /* Sense `fill-mode` a posta: si el navegador congela les animacions (finestra
+     en segon pla), l'element es queda al seu estat normal, visible. Amb `both`
+     es quedaria transparent i el projector mostraria una paret en blanc. */
+  .targeta.nova { animation: estrena 3s ease-out; }
+  @keyframes estrena {
+    0% { opacity: 0; transform: translateY(2vh) scale(.96); box-shadow: 0 0 0 .5vh var(--rojo); }
+    18% { opacity: 1; transform: none; box-shadow: 0 0 0 .5vh var(--rojo); }
+    100% { box-shadow: 0 0 0 0 #e0102000; }
   }
-  .diapositiva .qui {
-    font-size: 2.2vh; color: var(--gris); font-weight: 700;
+
+  .targeta img.foto {
+    display: block; width: 100%; height: auto; max-height: 38vh;
+    object-fit: contain; border-radius: 1vh; background: #0d0d0d;
+    margin-bottom: 1.1vh;
   }
-  .diapositiva .reaccions { display: flex; flex-wrap: wrap; gap: .8vw; justify-content: center; }
-  .diapositiva .xip {
-    display: inline-flex; align-items: center; gap: .4vw;
-    padding: .6vh 1.4vw .6vh .6vw; border-radius: 99px; background: #ffffff12;
-    font-size: 2.6vh; font-weight: 900; color: var(--rojo-claro);
+  .targeta .tema {
+    font-size: 2.6vh; font-weight: 900; line-height: 1.1;
+    letter-spacing: -.02em; overflow-wrap: anywhere;
   }
-  .diapositiva .xip img { height: 6vh; width: 6vh; object-fit: contain; }
+  .targeta .frase { font-size: 1.9vh; line-height: 1.3; margin-top: .6vh; overflow-wrap: anywhere; }
+  .targeta .qui { font-size: 1.5vh; color: var(--gris); font-weight: 700; margin-top: .8vh; }
+  .targeta .reaccions { display: flex; flex-wrap: wrap; gap: .5vw; margin-top: 1vh; }
+  .targeta .reaccions:empty { display: none; }
+  .targeta .xip {
+    display: inline-flex; align-items: center; gap: .3vw;
+    padding: .3vh .9vw .3vh .3vh; border-radius: 99px; background: #ffffff12;
+    font-size: 1.8vh; font-weight: 900; color: var(--rojo-claro);
+  }
+  .targeta .xip img { height: 3.4vh; width: 3.4vh; object-fit: contain; }
+
+  .graella.mitges .targeta .tema { font-size: 3.8vh; }
+  .graella.mitges .targeta .frase { font-size: 2.4vh; }
+  .graella.mitges .targeta .qui { font-size: 1.8vh; }
+  .graella.mitges .targeta img.foto { max-height: 44vh; }
+  .graella.mitges .targeta .xip { font-size: 2.2vh; }
+  .graella.mitges .targeta .xip img { height: 4.4vh; width: 4.4vh; }
+
+  .graella.poques .targeta .tema { font-size: 6vh; }
+  .graella.poques .targeta .frase { font-size: 3.2vh; }
+  .graella.poques .targeta .qui { font-size: 2.2vh; }
+  .graella.poques .targeta img.foto { max-height: 50vh; }
+  .graella.poques .targeta .xip { font-size: 2.6vh; }
+  .graella.poques .targeta .xip img { height: 6vh; width: 6vh; }
 
   .vacio {
     height: 100%; display: flex; align-items: center; justify-content: center;
@@ -115,15 +138,6 @@
   }
   .caiguda.on { display: block; animation: parpelleig 1.5s ease-in-out infinite; }
   @keyframes parpelleig { 50% { opacity: .55; } }
-
-  /* Pista de que es pot passar, només quan n'hi ha més d'una. */
-  .fletxa {
-    position: fixed; left: 50%; bottom: 13vh; transform: translateX(-50%);
-    z-index: 2; font-size: 3vh; color: #ffffff40; display: none;
-    animation: botar 2s ease-in-out infinite;
-  }
-  .fletxa.on { display: block; }
-  @keyframes botar { 50% { transform: translate(-50%, 1.2vh); } }
 
   footer {
     padding: 1.2vh 2.5vw 1.6vh; display: flex; align-items: center; justify-content: space-between; gap: 2vw;
@@ -151,16 +165,16 @@
     <img class="logo" src="/logo.png" alt="" onload="this.style.display='block'" onerror="this.remove()">
     <div class="marca">ARJUPPONMELA<em>.</em><small>L'ARJUP · BENICARLÓ</small></div>
     <div class="buit-header"></div>
-    <div class="comptador"><b id="posicio">–</b><span>DE <span id="total">0</span></span></div>
+    <div class="comptador"><b id="total">0</b><span>CANÇONS</span></div>
     <div class="comptador gent"><b id="connectats">0</b><span>MÒBILS</span></div>
   </header>
 
   <main id="muro">
     <div class="vacio" id="vacio">Trau el mòbil ↓</div>
+    <div class="graella" id="graella"></div>
   </main>
 
   <div class="caiguda" id="caiguda">SENSE CONNEXIÓ — RECONNECTANT…</div>
-  <div class="fletxa" id="fletxa">▼</div>
 
   <footer>
     <div>
@@ -181,20 +195,22 @@
 
 <script>
   const $ = (id) => document.getElementById(id)
-  const MAX_DIAPOSITIVES = 40
-  const SEGONS_PER_DIAPO = 8000
+  // 40 targetes són ja dos pantalles i mitja de mur en tres columnes. Passat
+  // això, les velles cauen: ningú mira la cançó de fa tres hores.
+  const MAX_TARGETES = 40
+  const MS_ENTRE_PASSOS = 9000
   const PAUSA_DESPRES_DE_TOCAR = 20000
 
   const muro = $('muro')
-  const pintades = new Map() // id -> {firma, nodo}
+  const graella = $('graella')
+  const pintades = new Map() // clau -> {firma, nodo}
   let ordre = []             // claus en l'ordre que estan pintades
   let ultimaId = null
-  let passarSol = null
   let pausaFinsA = 0
 
-  function diapositiva(p) {
+  function targeta(p) {
     const div = document.createElement('div')
-    div.className = 'diapositiva' + (p.foto ? '' : ' sense-foto')
+    div.className = 'targeta'
 
     if (p.foto) {
       const img = document.createElement('img')
@@ -205,7 +221,7 @@
       // foto vella de l'id 1 apegada a una cançó nova.
       img.src = '/foto/' + p.id + '?v=' + p.ts
       img.alt = ''
-      img.onerror = () => { img.remove(); div.classList.add('sense-foto') }
+      img.onerror = () => img.remove()
       div.append(img)
     }
 
@@ -245,54 +261,63 @@
       })
   }
 
-  const diapos = () => [...muro.querySelectorAll('.diapositiva')]
-
-  // Per posició real de cada diapositiva, no per multiplicar l'alçada: les
-  // alçades porten decimals i a la desena diapositiva ja aniria desquadrat.
-  function indexActual() {
-    const centre = muro.scrollTop + muro.clientHeight / 2
-    let millor = 0
-    let distancia = Infinity
-    diapos().forEach((d, i) => {
-      const dist = Math.abs(d.offsetTop + d.offsetHeight / 2 - centre)
-      if (dist < distancia) { distancia = dist; millor = i }
-    })
-    return millor
+  // Quantes columnes. Amb poques cançons les targetes es fan grans i omplin la
+  // paret; a mida que entren, s'atapeeixen. Els talls són a ull sobre 1080p.
+  function ajustarColumnes(quantes) {
+    graella.classList.toggle('poques', quantes <= 2)
+    graella.classList.toggle('mitges', quantes > 2 && quantes <= 6)
   }
 
-  // Salt instantani a posta: amb `scroll-snap` obligatori el navegador
-  // cancel·la els desplaçaments suaus i et torna a la primera. El que dóna
-  // sensació de moviment és l'animació d'entrada de la diapositiva.
-  function anarA(i) {
-    const d = diapos()[i]
-    if (!d) return
-    muro.scrollTo({ top: d.offsetTop, behavior: 'auto' })
-    actualitzarPosicio(i)
+  // Desplaçament propi en compte de `behavior: 'smooth'`, per a poder triar la
+  // durada: el pas de pàgina ha de ser pausat i l'estrena d'una cançó nova ha
+  // de ser viva.
+  //
+  // La xarxa de seguretat no és decorativa. Quan la pestanya no pinta —està en
+  // segon pla, o l'ordinador ha entrat en estalvi— el navegador congela
+  // `requestAnimationFrame` i el mur es quedaria clavat tota la nit ensenyant
+  // les mateixes cinc cançons mentres la gent en penja quaranta. Passat el
+  // temps de l'animació sense haver aplegat, salt sec i avant.
+  let lliscant = null
+  let rendirse = null
+  function lliscarFinsA(desti, ms = 900) {
+    cancelAnimationFrame(lliscant)
+    clearTimeout(rendirse)
+    const origen = muro.scrollTop
+    const salt = desti - origen
+    if (Math.abs(salt) < 2) return
+    const comenca = performance.now()
+    const pas = (ara) => {
+      const t = Math.min(1, (ara - comenca) / ms)
+      // Accelera i frena: sense això sembla un tall, no un moviment.
+      const suau = t < .5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2
+      muro.scrollTop = origen + salt * suau
+      if (t < 1) lliscant = requestAnimationFrame(pas)
+      else clearTimeout(rendirse)
+    }
+    lliscant = requestAnimationFrame(pas)
+    rendirse = setTimeout(() => { cancelAnimationFrame(lliscant); muro.scrollTop = desti }, ms + 400)
   }
 
-  let indexPintat = -1
-
-  function actualitzarPosicio(i) {
-    $('posicio').textContent = ordre.length ? (i + 1) : '–'
-    $('total').textContent = ordre.length
-
-    // Només quan canvia de diapositiva: l'esdeveniment `scroll` dispara desenes
-    // de vegades per gest, i reaplicar la classe reiniciava l'animació una i
-    // altra vegada, deixant la diapositiva sempre a mig aparèixer.
-    if (i === indexPintat) return
-    indexPintat = i
-    diapos().forEach((d, j) => d.classList.toggle('actual', j === i))
+  // Amb tot el mur pintat alhora, el pas automàtic ja no canvia de cançó: només
+  // baixa quan no cap tot en pantalla, i torna a dalt en arribar al final.
+  // Si cap tot, no es mou res —que és el cas la major part de la nit.
+  function passarPagina() {
+    if (Date.now() < pausaFinsA) return   // algú està mirant a mà
+    const sobrant = muro.scrollHeight - muro.clientHeight
+    if (sobrant < 20) return
+    const seguent = muro.scrollTop + muro.clientHeight * 0.85
+    lliscarFinsA(seguent >= sobrant - 20 ? 0 : seguent)
   }
 
+  // El comptador es reinicia cada volta que tornem dalt. Sense això, una cançó
+  // que aplegava just abans de que saltara l'interval durava en pantalla el que
+  // quedava —de vegades mig segon— i el mur se n'anava a la pàgina següent
+  // deixant amb cara de tonto al que acabava de penjar-la.
+  let passos = setInterval(passarPagina, MS_ENTRE_PASSOS)
   function reprogramarPas() {
-    clearInterval(passarSol)
-    passarSol = setInterval(() => {
-      if (ordre.length < 2) return
-      if (Date.now() < pausaFinsA) return // algú està mirant a mà
-      anarA((indexActual() + 1) % ordre.length)
-    }, SEGONS_PER_DIAPO)
+    clearInterval(passos)
+    passos = setInterval(passarPagina, MS_ENTRE_PASSOS)
   }
-  reprogramarPas()
 
   function pintar(datos) {
     $('connectats').textContent = datos.connectats ?? 0
@@ -305,17 +330,15 @@
     }
 
     // Les més noves primer, com un mur d'Instagram.
-    const visibles = [...datos.peticiones].sort((a, b) => b.ts - a.ts).slice(0, MAX_DIAPOSITIVES)
+    const visibles = [...datos.peticiones].sort((a, b) => b.ts - a.ts).slice(0, MAX_TARGETES)
     $('vacio').hidden = visibles.length > 0
-    $('fletxa').classList.toggle('on', visibles.length > 1)
+    $('total').textContent = visibles.length
+    ajustarColumnes(visibles.length)
 
     // La clau porta el `ts` i no només l'id: si el servidor es reinicia torna
     // a numerar des de l'1, i amb la clau només per id el mur reaprofitava les
     // targetes velles i ensenyava cançons que ja no existien.
     const clauDe = (p) => p.id + '-' + p.ts
-
-    // Abans de tocar el DOM, apuntem què s'està mirant per a no perdre-ho.
-    const clauMirant = ordre[indexActual()]
 
     for (const [clau, info] of pintades) {
       if (!visibles.some((p) => clauDe(p) === clau)) { info.nodo.remove(); pintades.delete(clau) }
@@ -325,7 +348,7 @@
       const clau = clauDe(p)
       let info = pintades.get(clau)
       if (!info) {
-        info = { firma: null, nodo: diapositiva(p) }
+        info = { firma: null, nodo: targeta(p) }
         pintades.set(clau, info)
       }
       const firma = JSON.stringify(p.reacciones)
@@ -333,25 +356,32 @@
         pintarReaccions(info.nodo.__reaccions, p.reacciones)
         info.firma = firma
       }
-      // +1 perquè el cartell de «Trau el mòbil» ocupa el primer lloc.
-      if (muro.children[i + 1] !== info.nodo) muro.insertBefore(info.nodo, muro.children[i + 1] || null)
+      if (graella.children[i] !== info.nodo) graella.insertBefore(info.nodo, graella.children[i] || null)
     })
 
     ordre = visibles.map(clauDe)
 
-    // Cosa nova: salta a ella, que és el moment de gràcia.
+    // Cosa nova: puja a dalt i la marca, que és el moment de gràcia. Ara no cal
+    // amagar les altres per a fer-li lloc: s'encén ella sola damunt del mur.
     if (visibles.length && clauDe(visibles[0]) !== ultimaId) {
+      const primera = ultimaId === null
       ultimaId = clauDe(visibles[0])
-      anarA(0)
-      return
+      // La primera pintada és el mur recuperat al carregar la pàgina, no una
+      // cançó que acaba d'arribar: encendre-la seria mentir-li a la sala.
+      if (!primera) {
+        const nova = pintades.get(ultimaId).nodo
+        nova.classList.remove('nova')
+        void nova.offsetWidth   // reinicia l'animació si en van dos seguides
+        nova.classList.add('nova')
+        // Salt sec a posta, no lliscat: la gràcia d'esta cançó és que ha
+        // aplegat ARA, i qui l'ha penjada està mirant la paret. El moviment el
+        // posa l'animació d'entrada de la targeta, que sí que es veu.
+        cancelAnimationFrame(lliscant)
+        clearTimeout(rendirse)
+        muro.scrollTop = 0
+        reprogramarPas()
+      }
     }
-
-    // Recuperar la posició només si algú està passant-les a mà: si no, deixem
-    // que mane el pas automàtic. Restaurar sempre feia que un esdeveniment
-    // qualsevol (algú que entra o ix) mogués la diapositiva sense motiu.
-    const tornarA = ordre.indexOf(clauMirant)
-    if (Date.now() < pausaFinsA && tornarA > 0) anarA(tornarA)
-    else actualitzarPosicio(indexActual())
   }
 
   // ---- vigilant de la connexió ----------------------------------------
@@ -395,22 +425,22 @@
     }
   }, 5000)
 
-  // Puja i baixa a mà: roda, fletxes, dit. El scroll-snap ho fa tot; ací
+  // Puja i baixa a mà: roda, fletxes, dit. El navegador ja desplaça sol; ací
   // només aturem el pas automàtic un rato per a que no lluite amb el dit.
   function toquenAMa() { pausaFinsA = Date.now() + PAUSA_DESPRES_DE_TOCAR }
   muro.addEventListener('wheel', toquenAMa, { passive: true })
   muro.addEventListener('touchstart', toquenAMa, { passive: true })
-  muro.addEventListener('scroll', () => actualitzarPosicio(indexActual()), { passive: true })
 
   document.addEventListener('keydown', (e) => {
     // R = refrescar a mà. No pose un botó a la vista perquè això es projecta.
     if (e.key === 'r' || e.key === 'R') { location.reload(); return }
     if (!ordre.length) return
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
-      toquenAMa(); anarA((indexActual() + 1) % ordre.length); e.preventDefault()
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-      toquenAMa(); anarA((indexActual() - 1 + ordre.length) % ordre.length); e.preventDefault()
-    }
+    const pantalla = muro.clientHeight * 0.85
+    const sostre = muro.scrollHeight - muro.clientHeight
+    const anarA = (dalt) => { toquenAMa(); lliscarFinsA(Math.max(0, Math.min(sostre, dalt)), 400); e.preventDefault() }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') anarA(muro.scrollTop + pantalla)
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') anarA(muro.scrollTop - pantalla)
+    else if (e.key === 'Home') anarA(0)
   })
 
   // Doble clic = pantalla completa (el projector es queda així tota la nit).
